@@ -1,0 +1,19 @@
+Microsoft Edge WebView2 SDK 1.0.2903.40
+  Package: https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.2903.40/microsoft.web.webview2.1.0.2903.40.nupkg
+  Package SHA-256: ef128016dd1e51c59178c827ed5b8aa3322c57afa8675d930f8109505542ad74
+  Files: lib/net462/Microsoft.Web.WebView2.{Core,WinForms}.dll and runtimes/win-x64/native/WebView2Loader.dll
+  License and notices: desktop/vendor/WEBVIEW2-LICENSE.txt and desktop/vendor/WEBVIEW2-NOTICE.txt
+
+Mediabunny 1.66.5
+  Source: https://github.com/Vanilagy/mediabunny/tree/v1.66.5
+  Package: https://registry.npmjs.org/mediabunny/-/mediabunny-1.66.5.tgz
+  File: dist/bundles/mediabunny.min.mjs distributed as src/vendor/mediabunny/mediabunny.js
+  File SHA-256: 42d6f069c9a96836f97be3a93a5c4fdceb3695217e04a07bf345ae597c0dc9c4
+  License: MPL 2.0, src/vendor/mediabunny/LICENSE.txt
+
+@ui-sdk/core 0.1.0-beta.10
+  Source: https://github.com/vercel-labs/ui
+  Package: https://registry.npmjs.org/@ui-sdk/core/-/core-0.1.0-beta.10.tgz
+  Package SHA-512 (Base64): Rtm3QtuRT9U5nAlhIwKf2TzNIDZeOq3VmPzIiy55K3nFGeZokpPmHdF5ryaZmsByImNhOdRv5P7TOMro48NB+Q==
+  Files from dist/foundation/: drag-and-drop/pointer.js, kernel/events.js, number/steps.js
+  License: Apache 2.0, src/vendor/ui-sdk/LICENSE

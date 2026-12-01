@@ -1,86 +1,49 @@
 # 人狼 Replay Studio
 
-面向日式人狼对局的视频 Replay 制作器。支持以单份 PSD 定义讨论布景、名单与引用版位，在工作台内编排发言、停顿差分、富文本动态笔记、投票处刑与夜间流程，并导出为 MP4、逐帧 AVI 或 Adobe Premiere Pro 分层交换包。
+## 环境
 
-- 创作者使用说明见 [操作手册](docs/操作手册.html)
-- 架构与维护细节见 [维护手册](docs/维护手册.md)
-- AI 工作流、MCP 与命令行配置见 [AI 接入](docs/AI接入.md)
-
-## 目录结构
-
-```text
-.
-├── index.html               # 主工作台页面入口
-├── server.mjs               # 本地 HTTP 服务与素材库 / PSD 导入接口
-├── src/                     # 前端编辑器、渲染合成与导出核心（原生 ESM，无构建步骤）
-├── desktop/                 # Windows WebView2 桌面宿主（C#）、桌面服务与 PSD Python worker
-├── automation/              # MCP 与 JSON 命令行，共用工程校验及编辑逻辑
-├── assets/brand/            # 软件图标
-├── Workspace/               # 本地项目素材，目录内的数据由 Git 忽略
-├── docs/                    # 操作手册与维护手册
-├── scripts/                 # 独立版打包与验收脚本
-├── 启动编辑器.cmd            # Windows 桌面宿主快速启动脚本
-└── 浏览器版编辑器.cmd        # Windows 浏览器模式快速启动脚本
-```
-
-## 快速开始
-
-### 运行环境
-- **Node.js >= 20**。前端使用原生 ES 模块，启动时无需 `npm install`。MP4 封装和数值框使用的库随源码提供。
-- Windows 桌面宿主构建需要 PowerShell 7、`.NET Framework 4.x`（`csc.exe`）与 WebView2 Runtime。
-- PSD 导入需要 Python 3。可运行 `python -m pip install --target runtime/psd_vendor psd-tools Pillow`。如使用另一套 Python，通过下方环境变量指定。
-
-### 常用命令
-
-```bash
-# 启动本地开发服务（浏览器访问 http://127.0.0.1:4173）
-npm start
-
-# 编译 Windows 桌面宿主（生成根目录 人狼 Replay Studio.exe，已忽略不入库）
-npm run build:host
-
-# 打包独立软件到 dist/Jinrou Replay Studio
-npm run package
-
-# 更新默认发行目录中的代码与资源，之后重启软件
-npm run package:sync
-```
-
-## 本地工程与素材
-
-工程 JSON 可以放在桌面，也可以保存在 `Workspace/工程/`。从桌面导入一张图片后，软件会在 `Workspace/assets/imported/` 保存一份按 SHA-256 命名的副本。工程记录 `assets/imported/<哈希>.<扩展名>`，之后移动桌面原图仍可预览、编辑和导出。新导入的音视频、自定义字体和 PSD 提取的图片采用同一规则。旧工程内嵌的媒体和字体仍可读取。
-
-换电脑时，将工程 JSON 与整份 `Workspace` 复制到新机器。把 `Workspace` 放在**实际启动的那份软件**旁，用「文件 → 打开工程」选择 JSON。若 JSON 本来就放在 `Workspace/工程/`，复制工作区一次即可。Git 只记录占位文件；工作区里的哈希文件可能被多份工程共用，清理缓存时应保留。
-
-| 本地目录 | 用途 |
+| 用途 | 所需环境 |
 | --- | --- |
-| `Workspace/assets/imported/` | 图片、音视频、自定义字体、导入的 PSD 原件及其提取图片 |
-| `Workspace/assets/village-final/` | 可选布景素材。将默认 PSD 放在 `templates/人狼演出模板.psd` |
-| `Workspace/assets/higurashi-flow/source/` | 可选神社夜景 `jyt2.png` |
-| `Workspace/assets/fonts/` | 可选常用字库。空工作区使用系统字形 |
-| `Workspace/assets/立绘搜集/` | 可选立绘库，按角色分目录 |
-| `Workspace/portrait-aliases.json` | 可选角色别名，每项为 `["显示名", ["别名"]]` |
-| `Workspace/replays/` | 自行保存的工程副本和对局日志 |
+| 浏览器版开发 | Node.js 20 或更高版本、现代浏览器。前端使用原生 ES 模块，无需安装 npm 依赖。 |
+| MP4 导出 | 浏览器或 WebView2 需支持文件保存选择器和 WebCodecs 的 H.264 编码。导出音轨还需 AAC 编码。 |
+| Windows 桌面版 | Windows x64、.NET Framework 4.6.2 或更高版本、Microsoft Edge WebView2 Runtime。编译宿主还需 PowerShell 7（`pwsh`）和 .NET Framework 的 64 位 `csc.exe`。 |
+| 从源码导入 PSD | Python 3、`psd-tools` 和 Pillow，已验证环境为 64 位 CPython 3.12。Windows 下从 `runtime/python/python.exe` 或 PATH 加载解释器。 |
+| 打包 Windows 独立版 | 需要上述桌面编译环境、带官方 `LICENSE` 的 Node.js 发行版，以及包含 `Lib/`、`DLLs/` 的完整 Python 安装和 PSD 依赖。打包后的程序自带 Node.js、Python 和 PSD 依赖。 |
 
-仓库和独立软件都在各自根目录读取 `Workspace`。在 Windows 上，独立软件的 `Workspace` 可用目录联接指向现有工作区。Git 只跟踪 `Workspace/.gitignore`，发行包创建空工作区。
+## 基础开发命令
 
-### 可选环境变量（开发期）
+在仓库根目录执行。
 
-未设置的选项使用本地工作区和默认运行环境。
-
-| 变量名 | 用途 |
+| 命令 | 用途 |
 | --- | --- |
-| `REPLAY_PORT` | 覆盖 `server.mjs` 浏览器开发服务端口（默认 `4173`） |
-| `JINROU_PORTRAIT_DIR` | 指定本地人物立绘库目录，供 `/api/portrait-library` 读取 |
-| `JINROU_IMPORTED_DIRS` | 额外素材库只读查找目录（多路径使用系统分隔符 `;` / `:` 分隔） |
-| `JINROU_SAMPLE_REPLAY_DIR` | 指定示例对局 Markdown 目录，供 `/api/sample-replay` 读取 |
-| `JINROU_PYTHON` / `JINROU_PYTHON_HOME` | 指定开发期或打包期使用的 Python 可执行文件 / 根目录 |
-| `JINROU_PSD_VENDOR` | 指定 `psd_tools` / `Pillow` 依赖目录（默认读取 `runtime/psd_vendor`） |
+| `npm start` | 启动开发服务，默认地址为 `http://127.0.0.1:4173`。 |
+| `python -m pip install --target runtime/psd_vendor psd-tools Pillow` | 新检出源码时安装 PSD 依赖。 |
+| `npm run build:host` | 编译 Windows 桌面宿主。 |
+| `.\启动编辑器.cmd` | 启动源码目录的桌面编辑器，首次运行会编译宿主。 |
+| `npm run package` | 生成独立版到 `dist/Jinrou Replay Studio/`。 |
+| `npm run package:sync` | 保留已有宿主，更新默认发行目录。 |
+| `& "./dist/Jinrou Replay Studio/runtime/node.exe" scripts/check-standalone.mjs "./dist/Jinrou Replay Studio"` | 用包内 Node.js 验证独立版。 |
 
-## 创作者工作流概览
+## 目录职责
 
-1. **导入布景**。在「素材与开局」选择自己的 PSD。工作区已配置模板时，可在同一页直接使用或下载。图层写法见[操作手册](docs/操作手册.html#psd)。
-2. **配置人物与立绘**：管理 1–30 人动态生存名单，批量导入立绘与差分；立绘调整窗口支持按可见像素自动取景、单张/全部水平居中与恢复默认。
-3. **编写脚本与停顿**：逐句编写发言，在指定字后插入停顿并按分段独立指定差分表情；支持引用回复卡、富文本动态笔记与场景切换。
-4. **编排流程**：插入开幕说明、投票、处刑、夜晚结算、白天开始与逐人身份揭晓。选中「开幕说明」后，可更换各页共用的背景并调整白框与遮罩。每页在一个文字框中编辑，首行作为标题，选中文字可单独上色。身份揭晓可设置真实职业、结局、立绘及可选署名。
-5. **保存与导出**。按 `Ctrl+S` 保存 `.jinrou.json` 工程。导出时可分别选择是否保留共有频道和人狼频道，预览该视角并整局保存 `.mp4`。也可按起止片段导出 AVI 或 Premiere 分层包。勾选 BGM 的「到白天时结束」，结束点和渐出会跟随所选视角的下次白天开始。
+| 目录 | 用途 |
+| --- | --- |
+| `assets/brand/` | 网页、窗口和可执行文件使用的品牌图标。 |
+| `automation/` | CLI、MCP 服务及共用的工程读写与校验入口。 |
+| `desktop/` | Windows 桌面宿主、桌面服务、素材存储与 PSD 解析。 |
+| `desktop/vendor/` | WebView2 SDK 程序集、加载器和许可证。 |
+| `docs/` | 操作、维护和自动化接口文档。 |
+| `scripts/` | Windows 独立版打包和验收脚本。 |
+| `src/` | 前端入口、工程模型、时间线及音视频导出。 |
+| `src/locales/` | 中英文界面词典。 |
+| `src/media/` | 媒体地址解析、音频播放及轨道时段计算。 |
+| `src/panels/` | 属性控件、发言检查器和角色面板。 |
+| `src/rendering/` | 逐帧求值、立绘边界计算、图像与文字绘制。 |
+| `src/script-editor/` | 脚本列表、发言与停顿、引用卡及流程编辑器。 |
+| `src/studio/` | 工作台的文件操作、撤销、快捷键、场景与导出窗口。 |
+| `src/validation/` | 工程、素材、图层、片段与字段校验。 |
+| `src/vendor/mediabunny/`、`src/vendor/ui-sdk/` | 分别提供 MP4 封装，以及拖动、事件和数值步长处理。 |
+| `Workspace/` | 本机工程资源，Git 只跟踪目录占位文件。`assets/imported/` 存放按内容哈希命名的媒体，`assets/fonts/` 存放字体，`assets/higurashi-flow/source/` 存放夜景背景。 |
+| `runtime/` | 本地运行时和 PSD 依赖。`python/` 为解释器，`psd_vendor/` 为 Python 库。 |
+| `.build/`、`dist/` | 打包时生成的宿主中间文件和可分发的软件。 |
+| `.desktop-data/` | 桌面 WebView2 的本机数据、缓存和自动草稿。 |

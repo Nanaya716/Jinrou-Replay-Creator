@@ -29,6 +29,7 @@ if ($KeepExistingHost) {
 }
 
 $files = [ordered]@{}
+$files['THIRD-PARTY-NOTICES.txt'] = Join-Path $projectRoot 'THIRD-PARTY-NOTICES.txt'
 foreach ($file in @('index.html', 'package.json', 'server.mjs', 'desktop/server.mjs', 'desktop/psd-service.mjs', 'desktop/media-vault.mjs', 'desktop/psd-import.py', 'desktop/psd_text_variants.py', 'desktop/render-text-variants.jsx', 'docs/操作手册.html', 'docs/AI接入.md', 'assets/brand/replay-studio.png', 'assets/brand/replay-studio.ico')) {
   $files[$file] = Join-Path $projectRoot $file
 }
