@@ -7,12 +7,12 @@
 - 打包与验证命令：
   - `npm run package` / `npm run package:sync` 调用 `scripts/package-standalone.ps1`。本地服务位置或脚本变更后，重启桌面软件。
   - `scripts/check-standalone.mjs`：使用独立包内 `runtime/node.exe` 验证发行目录无外部路径依赖。
-- `Workspace/` 存放本地工程副本、字体、PSD、预览及媒体。只跟踪 `Workspace/.gitignore`。JSON 的 `assets/…` 是软件地址，实际素材放在 `Workspace/assets/…`。不要在源码中写死个人目录。
+- 源码分支只跟踪 `Workspace/.gitignore`。工程 JSON 的媒体和自定义字体只保存 `assets/…` 相对路径，统一从当前软件的 `Workspace/assets/…` 读取。导入的文件先写入工作区，再建立工程引用。
 
 ## 核心产品设计不变量
 
 1. **新建工程必须零人物、零名单、零片段**：
-   - 「素材与开局」可选择本地 PSD。工作区存在 `Workspace/assets/village-final/templates/人狼演出模板.psd` 时，也可以直接使用或下载。
+   - 「素材与开局」可选择本地 PSD。「获取示例.psd」另存随软件分发的 `templates/人狼演出模板.psd`。工作区存在 `Workspace/assets/village-final/templates/人狼演出模板.psd` 时，也可以直接使用或下载工作区模板。
    - 导入 PSD 只带入姓名与名单头像，不自动设置人物默认立绘；默认立绘和差分在软件内单独导入，支持 1–30 人动态名单。
 2. **发言、停顿与立绘差分**：
    - 发言支持连续蒙版逐行露字（兼容旧工程逐字出现）、指定字后插停顿、分段独立指定差分表情，停顿结束后切换表情并继续出字。
@@ -75,7 +75,7 @@ $OutputEncoding = [Text.UTF8Encoding]::new($false)
 
 ## 工程规范
 
-- 修改工程格式时保持向后兼容，确保旧版 `.jinrou.json` 工程仍可打开、保存并再次打开。
+- 工程读写、CLI 和 MCP 共用当前格式校验。验证保存后重新打开时，素材引用和时间线一致。
 - `Workspace/` 的本地内容及 `runtime/`、`.desktop-data/`、`.build/`、`dist/`、`导出/` 均由 Git 忽略。打包和提交前保持这些目录的数据隔离。
 - `src/` 仅保留生产代码。临时验证脚本用完清理。
 - 只更新网页与素材时，可对运行中的桌面端使用 `-KeepExistingHost`，再用 `Ctrl+R` 刷新。更新 Windows 标题栏或 EXE 图标时，先让软件正常退出，再打包并检查安装目录中的宿主。

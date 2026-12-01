@@ -251,7 +251,7 @@ export async function callReplayTool(file, name, args = {}) {
   if (name === 'replay_catalog') {
     if (args.clipId) find(project.clips, args.clipId, '片段');
     let rows;
-    if (args.kind === 'assets') rows = project.assets.map(({ id, name, type, src }) => ({ id, name, type, embedded: src.startsWith('data:') }));
+    if (args.kind === 'assets') rows = project.assets.map(({ id, name, type, src }) => ({ id, name, type, src }));
     else if (args.kind === 'characters') rows = project.characters.map(({ id, name, portraitId, defaultExpressionId, portraitTransform, expressions }) => ({ id, name, portraitId, defaultExpressionId, portraitTransform, expressions: expressions.length }));
     else if (args.kind === 'expressions') rows = find(project.characters, args.characterId, '角色').expressions;
     else if (args.kind === 'notes') rows = project.layers.filter(layer => layer.type === 'text' && noteDefinition(layer)).map(layer => ({ id: layer.id, name: layer.name, ...noteState(project, layer, args.clipId) }));

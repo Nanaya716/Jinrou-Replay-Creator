@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { access, readFile, readdir } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
@@ -8,10 +9,14 @@ const root = path.resolve(process.argv[2] || process.cwd());
 const local = name => path.join(root, name);
 const load = name => import(pathToFileURL(local(name)).href);
 const manifest = JSON.parse(await readFile(local('distribution.json'), 'utf8'));
-const { createServer, STUDIO_TEMPLATE } = await load('server.mjs');
+const { createServer } = await load('server.mjs');
+const { EXAMPLE_TEMPLATE, WORKSPACE_TEMPLATE } = await load('src/media/psd-templates.js');
 assert.equal(path.resolve(process.execPath), local('runtime/node.exe'), 'Run this check with the distributed runtime');
-assert(!manifest.files.some(({ path: name }) => /^(Workspace|replays|\.desktop-data)\//i.test(name) ||
-  /\.(psd|psb|jinrou\.json|ttf)$/i.test(name) || (name.startsWith('assets/') && !name.startsWith('assets/brand/'))));
+assert(!manifest.files.some(({ path: name }) => name !== EXAMPLE_TEMPLATE && (
+  /^(Workspace|replays|\.desktop-data)\//i.test(name) || /\.(psd|psb|jinrou\.json|ttf)$/i.test(name) ||
+  (name.startsWith('assets/') && !name.startsWith('assets/brand/')))));
+const bundledPsd = manifest.files.find(file => file.path === EXAMPLE_TEMPLATE);
+assert.ok(bundledPsd, 'The distribution must include the example PSD');
 const { createVillageProject } = await load('src/village-kit.js');
 const { validateProject, insertScene, timeline } = await load('src/model.js');
 const { resolvedLayers } = await load('src/render.js');
@@ -48,7 +53,14 @@ try {
   assert.equal((await fetch(base + 'desktop/psd-import.py')).status, 404);
   assert.equal((await fetch(base + 'automation/mcp.mjs')).status, 404);
   assert.equal((await fetch(base + 'Workspace/.gitignore')).status, 404);
-  const download = await fetch(base + STUDIO_TEMPLATE);
+  const example = await fetch(base + EXAMPLE_TEMPLATE);
+  assert.equal(example.status, 200);
+  assert.match(example.headers.get('content-disposition'), /attachment/);
+  assert.equal(example.headers.get('content-type'), 'image/vnd.adobe.photoshop');
+  const hash = createHash('sha256');
+  for await (const chunk of example.body) hash.update(chunk);
+  assert.equal(hash.digest('hex'), bundledPsd.sha256);
+  const download = await fetch(base + WORKSPACE_TEMPLATE);
   assert([200, 404].includes(download.status));
   if (download.ok) assert.match(download.headers.get('content-disposition'), /attachment/);
   const bytes = process.argv[3] ? await readFile(process.argv[3]) : download.ok ? Buffer.from(await download.arrayBuffer()) : null;

@@ -1,6 +1,8 @@
 import { uid } from './model.js';
 import { applyVillageSkin, clearVillageSkin, addVillagePlayer, removeVillagePlayer, layoutVillageRoster, villageCharacter, setVillageNoteWidth, villageNoteWidth } from './village-kit.js';
 import { assetURL } from './media/source.js';
+import { EXAMPLE_TEMPLATE, PSD_TEMPLATE_NAME, WORKSPACE_TEMPLATE } from './media/psd-templates.js';
+import { uiMessages } from './i18n.js';
 import { openAvatarEditor, createAvatarSources } from './avatar-editor.js';
 import { openPortraitEditor } from './portrait-editor.js';
 import { makePortraitExpression } from './portrait-layout.js';
@@ -9,11 +11,9 @@ import { ensureReplyLayers } from './replies.js';
 import { scrubField } from './number-field.js';
 import { SKIN_PARTS, suggestedPsdParts, defaultPsdCharacters, applyPsdImport, applyPsdReplyLayout } from './psd-template.js';
 import { applyLibraryPortraitsToCharacter, autoMatchProjectPortraits, matchPortraitFolder, setPortraitAliases } from './portrait-library.js';
-import { applyJinrouLog } from './script-import.js';
-import { availableNightImage } from './scenery.js';
 
 export const PREP_REGIONS = [['roster-area', '生存表区域'], ['portrait', '立绘区域'], ['speaker', '姓名文字区域'], ['subtitle', '台词区域'], ['note-body', '笔记文字区域'], ['day', '日期区域']];
-export const PSD_TEMPLATE_URL = '/assets/village-final/templates/人狼演出模板.psd';
+const workspaceTemplateUrl = '/' + WORKSPACE_TEMPLATE;
 
 export function addCharacterPortraits(project, characterId, assetIds) {
   const person = project.characters.find(item => item.id === characterId);
@@ -226,43 +226,29 @@ export function createPreparation(ctx) {
     checkSession(session);
     return result;
   }
-  async function loadSampleReplayLog() {
-    const session = ctx.getSession();
-    busy = '正在读取工作区示例与立绘库…';
-    render();
-    try {
-      const [sampleRes, portraitCatalog, nightImage] = await Promise.all([
-        fetch('/api/sample-replay'),
-        fetchPortraitCatalog().catch(() => []),
-        availableNightImage(),
-      ]);
-      if (!sampleRes.ok) throw new Error('未能读取示例 Replay 日志。');
-      const sample = await sampleRes.json();
-      checkSession(session);
-      if (!sample.days?.length) throw new Error('未找到可用的示例 Replay 日志文件。');
-      const fullLog = sample.days.map(d => d.content).join('\n\n');
-      let summary;
-      if (commit('载入工作区示例对局', p => {
-        if (p.layers.every(l => l.hidden || !l.assetId)) applyVillageSkin(p);
-        p.title = '人狼对局 Replay';
-        summary = applyJinrouLog(p, fullLog, {
-          portraitCatalog, nightImage,
-          autoCreateCharacters: true,
-          includeNightChannels: true,
-          syncPublicNotes: true,
-          autoPauses: true,
-        });
-      }) !== false) {
-        busy = false;
-        ctx.start();
-        status(`已载入示例对局：${summary.addedClips} 段脚本、${summary.createdCharacters} 位角色、${summary.voteRounds} 轮投票、${summary.replyCount} 张引用卡。`);
-      }
-    } catch (error) {
-      status(error.message);
-    } finally {
-      busy = false;
-      render();
+  function templateDownload(label, path) {
+    const link = node('a', 'prep-download', label);
+    link.href = '/' + path;
+    link.download = PSD_TEMPLATE_NAME;
+    // The desktop host already opens a native Save As dialog for download links.
+    if (!window.replayDesktop && typeof window.showSaveFilePicker === 'function') {
+      link.addEventListener('click', async event => {
+        event.preventDefault();
+        const messages = uiMessages().scenePsd;
+        try {
+          const file = await window.showSaveFilePicker({
+            suggestedName: PSD_TEMPLATE_NAME,
+            types: [{ description: 'Photoshop PSD', accept: { 'image/vnd.adobe.photoshop': ['.psd'] } }],
+          });
+          const response = await fetch(link.href);
+          if (!response.ok || !response.body) throw new Error(messages.unavailable);
+          await response.body.pipeTo(await file.createWritable());
+        } catch (error) {
+          if (error.name !== 'AbortError') status(messages.saveFailed(error.message));
+        }
+      });
     }
+    return link;
   }
   function home(body) {
     body.className += ' prep-start';
@@ -272,41 +258,28 @@ export function createPreparation(ctx) {
     fileActions.append(button(startLabel(), ctx.start, true), button('打开工程…', ctx.openProject));
     files.append(node('h2', '', '工程文件'), fileActions);
     const artwork = node('section', 'prep-action-card'), artActions = node('div', 'prep-start-actions');
-    const upload = fileButton('选择布景 PSD…', '.psd', async ([file], session) => openPsd(await readPsd(file, session), file.name, session));
-    const useBuiltin = button('使用内置布景模板', async () => {
+    const messages = uiMessages().scenePsd;
+    const upload = fileButton(messages.choose, '.psd', async ([file], session) => openPsd(await readPsd(file, session), file.name, session));
+    const useWorkspace = button(messages.useWorkspace, async () => {
       const session = ctx.getSession(); busy = true; render();
       try {
-        const response = await fetch(PSD_TEMPLATE_URL);
-        if (!response.ok) throw new Error('工作区模板读取失败，请确认 PSD 文件已放入 Workspace。');
+        const response = await fetch(workspaceTemplateUrl);
+        if (!response.ok) throw new Error(messages.unavailable);
         const file = await response.blob(); checkSession(session);
-        openPsd(await readPsd(file, session), '人狼演出模板.psd', session);
+        openPsd(await readPsd(file, session), PSD_TEMPLATE_NAME, session);
       } catch (error) { status(error.message); }
       finally { busy = false; render(); }
     });
-    const download = node('a', 'prep-download', '下载布景模板 PSD'); download.href = PSD_TEMPLATE_URL; download.download = '人狼演出模板.psd';
-    artActions.append(upload);
-    artwork.append(node('h2', '', '导入布景'), node('p', 'prep-hint', '从 PSD 读取背景、边框和名单头像。'), artActions);
-    templateAvailable ??= fetch(PSD_TEMPLATE_URL, { method: 'HEAD' }).then(response => response.ok).catch(() => false);
+    artActions.append(upload, templateDownload(messages.getExample, EXAMPLE_TEMPLATE));
+    artwork.append(node('h2', '', messages.title), node('p', 'prep-hint', messages.hint), artActions);
+    templateAvailable ??= fetch(workspaceTemplateUrl, { method: 'HEAD' }).then(response => response.ok).catch(() => false);
     void templateAvailable.then(available => {
       if (!available || !artwork.isConnected) return;
-      artActions.append(useBuiltin);
-      artwork.append(download);
+      artActions.append(useWorkspace);
+      artwork.append(templateDownload(messages.saveWorkspace, WORKSPACE_TEMPLATE));
     });
 
-    const logSection = node('section', 'prep-action-card'), logActions = node('div', 'prep-start-actions');
-    logActions.append(
-      button('导入人狼 Log (.md / 文本)…', () => {
-        if (ctx.openLogImport) ctx.openLogImport();
-      }),
-      button('载入工作区示例', loadSampleReplayLog)
-    );
-    logSection.append(
-      node('h2', '', '从人狼 Log 快速制作'),
-      node('p', 'prep-hint', '识别多日人狼 Log 中的发言、引用、投票、处刑和夜间讨论，并匹配工作区立绘。'),
-      logActions
-    );
-
-    controls.append(files, artwork, logSection);
+    controls.append(files, artwork);
     const example = node('figure', 'prep-template-example');
     const preview = node('img'); preview.alt = '乡间村道';
     example.append(preview, node('figcaption', '', '内置布景背景'));

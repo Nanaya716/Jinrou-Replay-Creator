@@ -1,15 +1,24 @@
+export const mediaMime = {
+  png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif',
+  avif: 'image/avif', bmp: 'image/bmp', ico: 'image/x-icon',
+  mp4: 'video/mp4', m4v: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime', ogv: 'video/ogg',
+  mp3: 'audio/mpeg', wav: 'audio/wav', ogg: 'audio/ogg', opus: 'audio/ogg', m4a: 'audio/mp4',
+  aac: 'audio/aac', flac: 'audio/flac',
+  ttf: 'font/ttf', otf: 'font/otf', woff: 'font/woff', woff2: 'font/woff2',
+};
+
+// Project paths are literal filenames relative to Workspace. Encode them only for HTTP.
+export function isWorkspaceMediaPath(src, type) {
+  if (typeof src !== 'string' || !src.startsWith('assets/') || /^assets\/brand\//i.test(src)) return false;
+  if (/[\\<>:"|?*\x00-\x1f\x7f]/u.test(src) || src.split('/').some(part => !part || /[. ]$/u.test(part))) return false;
+  const extension = src.slice(src.lastIndexOf('.') + 1).toLowerCase();
+  if (!Object.hasOwn(mediaMime, extension)) return false;
+  return !type || mediaMime[extension].startsWith(type + '/') || (type === 'audio' && extension === 'webm');
+}
+
 export function assetURL(src) {
-  if (typeof src !== 'string' || !src) throw new Error('素材地址为空。');
-  if (/^data:(image|audio|video)\//i.test(src)) return src;
-  if (/^[a-z][a-z\d+.-]*:/i.test(src) || src.startsWith('/') || src.startsWith('\\') || /[?#]/.test(src)) {
-    throw new Error('素材只支持导入的媒体或工程目录内的相对路径。');
-  }
-  let decoded;
-  try { decoded = decodeURIComponent(src); } catch { throw new Error('素材路径编码无效。'); }
-  if (decoded.replaceAll('\\', '/').split('/').some(part => part === '..') || /[:\0]/.test(decoded)) {
-    throw new Error('素材路径不能离开工程目录。');
-  }
-  return src.replaceAll('\\', '/').split('/').map(part => encodeURIComponent(decodeURIComponent(part))).join('/');
+  if (!isWorkspaceMediaPath(src)) throw new Error('素材地址必须是 Workspace 内的媒体相对路径。');
+  return src.split('/').map(encodeURIComponent).join('/');
 }
 
 export function waitForMediaEvent(element, event, action, timeout = 15000) {

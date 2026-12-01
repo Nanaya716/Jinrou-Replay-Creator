@@ -330,8 +330,7 @@ body[data-view="prepare"]:has(#preparation-panel[data-preparation-step="home"]) 
   gap: 14px;
 }
 
-.prep-action-card,
-.prep-log-import-card {
+.prep-action-card {
   padding: 18px 20px;
   background: var(--surface-card);
   border: 1px solid var(--line);
@@ -340,19 +339,12 @@ body[data-view="prepare"]:has(#preparation-panel[data-preparation-step="home"]) 
   transition: border-color 0.16s var(--ease-ui), box-shadow 0.16s var(--ease-ui);
 }
 
-.prep-action-card:hover,
-.prep-log-import-card:hover {
+.prep-action-card:hover {
   border-color: var(--line-strong);
 }
 
-.prep-log-import-card {
-  background: color-mix(in srgb, var(--accent) 6%, var(--surface-card));
-  border-color: color-mix(in srgb, var(--accent) 26%, var(--line));
-}
-
 .prep-start-controls h2,
-.prep-action-card h2,
-.prep-log-import-card h2 {
+.prep-action-card h2 {
   margin: 0 0 8px;
   font-size: 15px;
   font-weight: 640;
@@ -360,8 +352,7 @@ body[data-view="prepare"]:has(#preparation-panel[data-preparation-step="home"]) 
 }
 
 .prep-start-controls .prep-hint,
-.prep-action-card .prep-hint,
-.prep-log-import-card .prep-hint {
+.prep-action-card .prep-hint {
   margin: 0 0 13px;
 }
 
@@ -372,7 +363,8 @@ body[data-view="prepare"]:has(#preparation-panel[data-preparation-step="home"]) 
   gap: 8px;
 }
 
-.prep-start-actions .prep-button {
+.prep-start-actions .prep-button,
+.prep-start-actions .prep-download {
   margin: 0;
 }
 

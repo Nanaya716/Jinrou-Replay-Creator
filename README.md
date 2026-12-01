@@ -29,6 +29,7 @@
 | 目录 | 用途 |
 | --- | --- |
 | `assets/brand/` | 网页、窗口和可执行文件使用的品牌图标。 |
+| `templates/` | 随软件分发的布景示例 PSD，供开局页另存。 |
 | `automation/` | CLI、MCP 服务及共用的工程读写与校验入口。 |
 | `desktop/` | Windows 桌面宿主、桌面服务、素材存储与 PSD 解析。 |
 | `desktop/vendor/` | WebView2 SDK 程序集、加载器和许可证。 |
@@ -43,7 +44,7 @@
 | `src/studio/` | 工作台的文件操作、撤销、快捷键、场景与导出窗口。 |
 | `src/validation/` | 工程、素材、图层、片段与字段校验。 |
 | `src/vendor/mediabunny/`、`src/vendor/ui-sdk/` | 分别提供 MP4 封装，以及拖动、事件和数值步长处理。 |
-| `Workspace/` | 本机工程资源，Git 只跟踪目录占位文件。`assets/imported/` 存放按内容哈希命名的媒体，`assets/fonts/` 存放字体，`assets/higurashi-flow/source/` 存放夜景背景。 |
+| `Workspace/` | 工程资源。源码版从仓库根目录读取，独立版从 EXE 同级目录读取。首次打包到新目录会创建空工作区，更新已有安装会保留其中的数据。`assets/imported/` 存放导入媒体，`assets/fonts/` 存放字体，`assets/higurashi-flow/source/` 存放夜景背景。 |
 | `runtime/` | 本地运行时和 PSD 依赖。`python/` 为解释器，`psd_vendor/` 为 Python 库。 |
 | `.build/`、`dist/` | 打包时生成的宿主中间文件和可分发的软件。 |
 | `.desktop-data/` | 桌面 WebView2 的本机数据、缓存和自动草稿。 |

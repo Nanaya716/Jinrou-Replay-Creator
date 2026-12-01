@@ -1,4 +1,4 @@
-import { FONT_LIMITS, makeClip, MAX_SECONDS, timeline } from './model.js';
+import { MAX_FONTS, makeClip, MAX_SECONDS, timeline } from './model.js';
 import { createRenderer } from './render.js';
 import { audioCaptionBox, audioCaptionStyle } from './audio.js';
 import { fontFileInput, fontOptions } from './font-controls.js';
@@ -129,7 +129,7 @@ export function createAudioCaptionBoxEditor(project, time, { elements, field, nu
       if (disposed) return;
       const existing = fonts.find(item => item.src === font.src);
       if (!existing) {
-        if ((project.fonts?.length ?? 0) >= FONT_LIMITS.count) throw new Error('工程字体已达上限。');
+        if ((project.fonts?.length ?? 0) >= MAX_FONTS) throw new Error('工程字体已达上限。');
         imported.set(font.id, font);
         fonts.push(font);
         family.add(new Option(`${font.name} · 新导入`, font.id));

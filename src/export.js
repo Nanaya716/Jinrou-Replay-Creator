@@ -93,12 +93,6 @@ export async function buildZip(entries, signal) {
   return new Blob([...parts, ...central, end], { type: 'application/zip' });
 }
 
-function extension(asset) {
-  const mime = asset.src.match(/^data:([^;,]+)/)?.[1];
-  const types = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif', 'image/avif': 'avif', 'image/bmp': 'bmp', 'image/x-icon': 'ico', 'audio/mpeg': 'mp3', 'audio/mp3': 'mp3', 'audio/wav': 'wav', 'audio/x-wav': 'wav', 'audio/ogg': 'ogg', 'audio/mp4': 'm4a', 'audio/aac': 'aac', 'audio/flac': 'flac', 'audio/webm': 'webm', 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/ogg': 'ogv', 'video/quicktime': 'mov' };
-  return types[mime] || asset.name.match(/\.([a-z\d]{1,6})$/i)?.[1] || asset.src.match(/\.([a-z\d]{1,6})$/i)?.[1] || 'bin';
-}
-
 async function boundedAsset(asset, remaining, signal) {
   const response = await fetch(assetURL(asset.src), { signal });
   if (!response.ok) throw new Error(uiMessages().export.errors.sourceAsset(asset.name));
@@ -215,11 +209,11 @@ export async function exportPremiere(project, onProgress = () => {}, signal, ran
       onProgress(0.15 * index / Math.max(1, project.assets.length), progressText.collect(asset.name));
       const blob = await boundedAsset(asset, PREMIERE_LIMITS.bytes - bytes, signal);
       const name = exportFileStem(asset.name).replace(/\.[a-z\d]{1,6}$/i, '');
-      const path = `media/${String(index + 1).padStart(3, '0')}-${name}.${extension(asset)}`;
+      const extension = asset.src.slice(asset.src.lastIndexOf('.') + 1).toLowerCase();
+      const path = `media/${String(index + 1).padStart(3, '0')}-${name}.${extension}`;
       sources.set(asset.id, { path, blob }); add(path, blob);
     }
-    const linkedFonts = new Map((project.fonts || []).filter(font => !font.src.startsWith('data:'))
-      .map(font => [font.src, font]));
+    const linkedFonts = new Map((project.fonts || []).map(font => [font.src, font]));
     for (const [path, font] of linkedFonts) {
       abort(signal);
       add('Workspace/' + path, await boundedAsset(font, PREMIERE_LIMITS.bytes - bytes, signal));

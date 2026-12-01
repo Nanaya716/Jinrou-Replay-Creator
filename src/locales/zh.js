@@ -1,4 +1,14 @@
 export default {
+  scenePsd: {
+    title: '导入布景',
+    hint: '从 PSD 读取背景、边框和名单头像。',
+    choose: '选择布景 PSD…',
+    getExample: '获取示例.psd',
+    useWorkspace: '使用工作区模板',
+    saveWorkspace: '下载工作区模板 PSD',
+    unavailable: '无法读取所选的 PSD 模板。',
+    saveFailed: reason => 'PSD 保存失败。' + reason,
+  },
   export: {
     mp4FileType: 'MP4 视频',
     title: '导出工程',

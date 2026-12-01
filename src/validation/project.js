@@ -1,4 +1,4 @@
-import { FLOW_STAGES, FLOW_PARTS, FONT_LIMITS, MAX_SECONDS } from '../project-format.js';
+import { FLOW_STAGES, FLOW_PARTS, MAX_FONTS, MAX_SECONDS } from '../project-format.js';
 import { rosterDefinition } from '../roster.js';
 import { validateScenePresets } from '../scene-presets.js';
 import { authoredClipDuration } from '../timeline.js';
@@ -131,7 +131,7 @@ export function validateProject(project) {
   if (project.organization !== undefined) validateOrganization(project.organization, layers, assets);
 
   const fonts = project.fonts === undefined ? [] : project.fonts;
-  list(fonts, 'fonts', FONT_LIMITS.count);
+  list(fonts, 'fonts', MAX_FONTS);
   const fontIds = indexById(fonts, 'fonts');
   if (project.audioCaptionBox !== undefined) validateAudioCaptionBox(project.audioCaptionBox, fontIds);
   if (project.flowTemplate !== undefined) validateFlowTemplate(project.flowTemplate, assets);

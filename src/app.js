@@ -21,7 +21,7 @@ import { openDraft } from './draft.js';
 import { importPresets } from './reuse.js';
 import { rosterDefinition, isRosterCount } from './roster.js';
 import { noteDefinition } from './notes.js';
-import { readFont, offloadInlineAssets, collectWorkspaceAssets } from './local-files.js';
+import { readFont } from './local-files.js';
 import { icon } from './icons.js';
 import { setLayerProperty } from './font-controls.js';
 import { cancelNumberScrub } from './number-field.js';
@@ -86,10 +86,11 @@ let project = withNewProjectDefaults(createVillageProject({ skin: 'blank' }));
 let draft;
 let restoreError = '';
 try {
-  const opened = await openDraft();
-  if (opened.project) project = validateProject(opened.project);
-  draft = opened;
-} catch (error) { restoreError = '草稿读取失败，本次请另存工程；不会覆盖原草稿。' + error.message; }
+  draft = await openDraft();
+  if (draft.project) project = validateProject(draft.project);
+} catch (error) {
+  restoreError = (draft ? '草稿无法恢复，请打开工程文件。' : '本地草稿不可用，请另存工程文件。') + error.message;
+}
 let time = 0;
 let layoutMode = false;
 let preparing = !project.clips.length;
@@ -106,7 +107,7 @@ const projectFiles = createProjectFiles({
   input: $('open-project'),
   getState: () => ({ project, session: projectSession, revision }),
   activate: activateProject,
-  restoredDraft: Boolean(draft?.project),
+  restoredDraft: Boolean(draft?.project && !restoreError),
   showDialog,
   notify,
 });
@@ -411,43 +412,12 @@ function commit(action, mutate) {
   catch (error) { notify(error.message); render(); return false; }
   const selectionKey = `${selection.type}:${selection.ids.join(',')}`;
   editHistory.record(historyPoint(), action, selectionKey);
-  if (next.assets.length > project.assets.length) {
-    const existing = new Set(project.assets.map(asset => asset.src));
-    const additions = next.assets.filter(asset => !existing.has(asset.src) && !asset.src.startsWith('assets/imported/'));
-    void collectWorkspaceAssets(additions).catch(error => notify(error.message));
-  }
   project = next;
   revision++;
   pruneSelection();
   scheduleDraft();
   render();
-  void optimizeInlineAssets(32 * 1024 * 1024);
   return true;
-}
-let offloadingAssets = false;
-async function optimizeInlineAssets(thresholdTotal = 8 * 1024 * 1024) {
-  if (offloadingAssets) return;
-  const session = projectSession;
-  const inlineTotal = project.assets.reduce((sum, asset) => sum + (asset.src.startsWith('data:') ? asset.src.length : 0), 0);
-  if (inlineTotal < thresholdTotal) return;
-  offloadingAssets = true;
-  try {
-    const { migrated, savedBytes, replacements } = await offloadInlineAssets(project, { thresholdTotal });
-    if (session !== projectSession || !replacements.size) return;
-    const rewrite = target => {
-      if (!target?.assets) return;
-      target.assets = target.assets.map(asset => replacements.has(asset.src) ? { ...asset, src: replacements.get(asset.src) } : asset);
-    };
-    rewrite(project);
-    editHistory.updateProjects(rewrite);
-    if (liveProject) rewrite(liveProject);
-    scheduleDraft();
-    render();
-    const savedMb = Math.max(1, Math.round(savedBytes / (1024 * 1024)));
-    notify(`已自动将 ${migrated} 个内嵌素材转存到本地素材库，工程瘦身约 ${savedMb} MB。`);
-  } finally {
-    offloadingAssets = false;
-  }
 }
 function restore(direction) {
   if (!editHistory.peek(direction)) return;
@@ -523,11 +493,6 @@ preparation = createPreparation({
   nav: $('preparation-nav'),
   overlay: $('region-overlay'),
   openProject: projectFiles.open,
-  openLogImport() {
-    pause();
-    setEditor('speech');
-    simple.openScriptImport();
-  },
   start() {
     if (!project.clips.length && !commit('开始编写', p => { p.clips.push(makeClip(p.characters[0]?.id || '', '')); })) return;
     setEditor('speech');
@@ -788,7 +753,6 @@ function activateProject(next, { time: nextTime = 0, view = 'edit' } = {}) {
   scheduleDraft();
   render();
   scheduleWarmUp(8, 0, 0);
-  void optimizeInlineAssets();
 }
 $('preset-source').onchange = async e => {
   try {
@@ -1176,8 +1140,7 @@ $('stage').addEventListener('drop',async e=>{
     }
   }
 });
-saveStatus(restoreError ? '请另存工程' : draft?.project ? '已恢复草稿' : '本地工程');
+saveStatus(restoreError ? '请打开或另存工程' : draft?.project ? '已恢复草稿' : '本地工程');
 render();
 scheduleWarmUp(8, 0, 0);
 if (restoreError) notify(restoreError);
-void optimizeInlineAssets();

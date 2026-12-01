@@ -3,7 +3,7 @@ export const mediaTypes = ['image', 'video', 'audio'];
 
 export const MAX_SECONDS = 43_200;
 export const SCRIPT_AUDIO_TRACKS = Object.freeze({ bgm: 'BGM', sfx: '音效' });
-export const FONT_LIMITS = { count: 100, sourceLength: 50_000_000, totalSourceLength: 200_000_000 };
+export const MAX_FONTS = 100;
 
 export const SCENE_TYPES = [['vote', '投票'], ['execution', '处刑'], ['night', '夜晚结算'], ['day', '白天开始'],
   ['opening', '开幕说明'], ['reveal', '身份揭晓'], ['custom', '自定义演出']];

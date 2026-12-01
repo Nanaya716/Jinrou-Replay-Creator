@@ -1,13 +1,13 @@
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { randomUUID } from 'node:crypto';
-import { copyFile, readdir, readFile, realpath, rename, rm, stat } from 'node:fs/promises';
+import { readdir, readFile, realpath, stat } from 'node:fs/promises';
 import { createReadStream, existsSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { MAX_UPLOAD_BYTES, storeMedia, within, workspaceDirectory } from './desktop/media-vault.mjs';
 import { handlePsdImport } from './desktop/psd-service.mjs';
-import { typefaces } from './src/fonts.js';
+import { isWorkspaceMediaPath, mediaMime } from './src/media/source.js';
+import { EXAMPLE_TEMPLATE, WORKSPACE_TEMPLATE } from './src/media/psd-templates.js';
 import { canonicalCharacterKey, cleanExpressionLabel, normalizeCharacterName, pickDefaultPortraitFile, setPortraitAliases } from './src/portrait-library.js';
 
 const root = await realpath(path.dirname(fileURLToPath(import.meta.url)));
@@ -20,25 +20,17 @@ const VAULT_EXT_BY_MIME = {
   'audio/mpeg': 'mp3', 'audio/mp3': 'mp3', 'audio/wav': 'wav', 'audio/x-wav': 'wav',
   'audio/ogg': 'ogg', 'audio/mp4': 'm4a', 'audio/aac': 'aac', 'audio/flac': 'flac', 'audio/webm': 'webm',
 };
-const ALLOWED_VAULT_EXTS = new Set([...Object.values(VAULT_EXT_BY_MIME), 'jpeg', 'm4v', 'opus']);
-export const STUDIO_TEMPLATE = 'assets/village-final/templates/人狼演出模板.psd';
 const mime = {
+  ...mediaMime,
   psd: 'image/vnd.adobe.photoshop',
-  html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json; charset=utf-8', ttf: 'font/ttf', otf: 'font/otf', woff: 'font/woff', woff2: 'font/woff2',
-  png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif',
-  bmp: 'image/bmp', avif: 'image/avif', ico: 'image/x-icon', mp4: 'video/mp4', m4v: 'video/mp4',
-  webm: 'video/webm', mov: 'video/quicktime', ogv: 'video/ogg', wav: 'audio/wav', mp3: 'audio/mpeg',
-  aac: 'audio/aac', m4a: 'audio/mp4', ogg: 'audio/ogg', opus: 'audio/ogg', flac: 'audio/flac',
+  html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8',
 };
+const brandFiles = new Set(['assets/brand/replay-studio.png', 'assets/brand/replay-studio.ico']);
 
-// Limit the local preview server to the editor and playable media in the supplied pack.
 export function publicFile(name) {
   if (name.includes('\\') || /[\x00-\x1f:]/.test(name) || name.split('/').some(part => part === '..' || part === '.')) return false;
-  return name === 'index.html' || name === 'docs/操作手册.html' || name === STUDIO_TEMPLATE || /^src\/[a-z0-9_./-]+\.(js|css)$/i.test(name)
-    || /^assets\/fonts\/[A-Za-z0-9-]+\.ttf$/.test(name)
-    || /^assets\/imported\/[a-f0-9]{64}\.(png|jpe?g|webp|gif|avif|bmp|ico|mp4|m4v|mov|webm|ogv|wav|mp3|aac|m4a|ogg|opus|flac|ttf|otf|woff2?)$/i.test(name)
-    || (name.startsWith('assets/') && /\.(png|jpe?g|webp)$/i.test(name))
-    || (name.startsWith('gnosia村素材/') && /\.(png|jpe?g|webp|gif|bmp|avif|ico|mp4|m4v|mov|webm|ogv|wav|mp3|aac|m4a|ogg|opus|flac)$/i.test(name));
+  return name === 'index.html' || name === 'docs/操作手册.html' || name === EXAMPLE_TEMPLATE || name === WORKSPACE_TEMPLATE
+    || /^src\/[a-z0-9_./-]+\.(js|css)$/i.test(name) || brandFiles.has(name) || isWorkspaceMediaPath(name);
 }
 
 export function byteRange(value, size) {
@@ -49,23 +41,6 @@ export function byteRange(value, size) {
   return Number.isSafeInteger(start) && Number.isSafeInteger(end) && start <= end && start < size ? { start, end } : null;
 }
 
-function resolvePortraitBaseDir() {
-  const candidates = [
-    process.env.JINROU_PORTRAIT_DIR,
-    path.join(workspace, 'assets', 'portraits'),
-    path.join(workspace, 'assets', '立绘搜集'),
-    path.join(root, 'assets', 'portraits'),
-    path.join(root, 'assets', '立绘搜集'),
-  ].filter(Boolean);
-  return candidates.find(dir => existsSync(dir)) || '';
-}
-
-function extraImportedDirs() {
-  return String(process.env.JINROU_IMPORTED_DIRS || '')
-    .split(path.delimiter)
-    .map(dir => dir.trim())
-    .filter(dir => dir && existsSync(dir));
-}
 
 async function fileIn(base, name) {
   try {
@@ -80,23 +55,9 @@ async function fileIn(base, name) {
   }
 }
 
-async function staticFile(name) {
-  const localMedia = (name.startsWith('assets/') && !name.startsWith('assets/brand/')) || name.startsWith('gnosia村素材/');
-  const direct = (localMedia ? await fileIn(workspace, name) : null) ?? await fileIn(root, name);
-  if (direct) return direct;
-  const portraitPrefix = 'assets/立绘搜集/';
-  if (name.startsWith(portraitPrefix)) {
-    const directory = resolvePortraitBaseDir();
-    if (directory) return fileIn(directory, name.slice(portraitPrefix.length));
-  }
-  const importedPrefix = 'assets/imported/';
-  if (name.startsWith(importedPrefix)) {
-    for (const directory of extraImportedDirs()) {
-      const asset = await fileIn(directory, name.slice(importedPrefix.length));
-      if (asset) return asset;
-    }
-  }
-  return null;
+function staticFile(name) {
+  const authorAsset = name.startsWith('assets/') && !brandFiles.has(name);
+  return fileIn(authorAsset ? workspace : root, name);
 }
 
 function sendJson(res, status, data) {
@@ -105,60 +66,30 @@ function sendJson(res, status, data) {
   res.end(JSON.stringify(data));
 }
 
-// Older projects can resolve through a configured portrait/media library or the old app directory.
-// Copy only assets the author uses, retaining their project-relative names.
-async function collectWorkspaceAssets(req, res) {
-  if (req.method !== 'POST') return sendJson(res, 405, { error: '请通过工程导入素材。' });
-  if (req.headers['x-replay-import'] !== '1' || req.headers.origin !== `http://${req.headers.host}`) {
-    return sendJson(res, 403, { error: '只允许编辑器收集工程素材。' });
+async function checkWorkspaceAssets(req, res) {
+  if (req.method !== 'POST') return sendJson(res, 405, { error: '请通过 POST 检查素材路径。' });
+  if (req.headers.origin !== `http://${req.headers.host}`) {
+    return sendJson(res, 403, { error: '只允许编辑器检查工程素材。' });
   }
   try {
-    let size = 0;
     const chunks = [];
+    let size = 0;
     for await (const chunk of req) {
       size += chunk.length;
       if (size > 4 * 1024 * 1024) return sendJson(res, 413, { error: '素材路径清单过长。' });
       chunks.push(chunk);
     }
     const paths = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-    if (!Array.isArray(paths) || paths.length > 5200) return sendJson(res, 400, { error: '素材路径清单无效。' });
-    const names = [...new Set(paths.map(source => decodeURIComponent(source)))];
-    if (names.some(name => !publicFile(name) || !/^(assets|gnosia村素材)\//.test(name) ||
-        name.split('/').some(part => !part))) return sendJson(res, 400, { error: '素材路径无效。' });
-    const base = await workspaceDirectory(workspace, []);
-    const missing = [];
-    // Legacy installations kept the renderer's optional preset fonts beside the app.
-    const legacyFonts = path.join(root, 'assets', 'fonts');
-    if (req.headers['x-replay-include-font-presets'] === '1' && existsSync(legacyFonts)) {
-      for (const face of Object.values(typefaces)) {
-        for (const file of [face.file, face.bold]) {
-          if (file && existsSync(path.join(legacyFonts, file))) names.push('assets/fonts/' + file);
-        }
-      }
+    if (!Array.isArray(paths) || paths.length > 5100 || !paths.every(name => isWorkspaceMediaPath(name))) {
+      return sendJson(res, 400, { error: '素材路径清单无效。' });
     }
-    for (const name of new Set(names)) {
-      const entry = await staticFile(name);
-      if (!entry) {
-        missing.push(name);
-        continue;
-      }
-      if (name.startsWith('assets/brand/') || await fileIn(base, name)) continue;
-      const parts = name.split('/');
-      const filename = parts.pop();
-      const directory = await workspaceDirectory(base, parts);
-      const pending = path.join(directory, '.copy-' + randomUUID() + '.tmp');
-      try {
-        await copyFile(entry.target, pending);
-        await rename(pending, path.join(directory, filename)).catch(async error => {
-          if (!['EPERM', 'EEXIST'].includes(error.code) || !await fileIn(base, name)) throw error;
-        });
-      } finally {
-        await rm(pending, { force: true });
-      }
+    const missing = [];
+    for (const name of new Set(paths)) {
+      if (!await fileIn(workspace, name)) missing.push(name);
     }
     return sendJson(res, 200, { missing });
   } catch (error) {
-    return sendJson(res, 400, { error: '无法收集工程素材。' + error.message });
+    return sendJson(res, 400, { error: '无法检查工程素材。' + error.message });
   }
 }
 
@@ -166,8 +97,8 @@ const portraitAliases = await fileIn(workspace, 'portrait-aliases.json').then(as
   entry ? setPortraitAliases(JSON.parse(await readFile(entry.target, 'utf8'))) : []).catch(() => []);
 
 async function handlePortraitLibrary(res) {
-  const baseDir = resolvePortraitBaseDir();
-  if (!baseDir) return sendJson(res, 200, { characters: [], aliases: portraitAliases });
+  const baseDir = path.join(workspace, 'assets', '立绘搜集');
+  if (!existsSync(baseDir)) return sendJson(res, 200, { characters: [], aliases: portraitAliases });
   try {
     const entries = await readdir(baseDir, { withFileTypes: true });
     const collator = new Intl.Collator('zh-CN', { numeric: true, sensitivity: 'base' });
@@ -261,10 +192,10 @@ async function handleMediaUpload(req, res) {
   try {
     const rawName = decodeURIComponent(String(req.headers['x-replay-filename'] || ''));
     const match = rawName.match(/\.([a-z0-9]{1,6})$/i);
-    if (match && ALLOWED_VAULT_EXTS.has(match[1].toLowerCase())) filenameExt = match[1].toLowerCase();
+    if (match) filenameExt = match[1].toLowerCase();
   } catch { /* ignore invalid filename header */ }
   const ext = VAULT_EXT_BY_MIME[contentType] || filenameExt;
-  if (!ext || !ALLOWED_VAULT_EXTS.has(ext)) return sendJson(res, 415, { error: '不支持的素材文件类型。' });
+  if (!Object.hasOwn(mediaMime, ext)) return sendJson(res, 415, { error: '不支持的素材文件类型。' });
   const contentLength = Number(req.headers['content-length']);
   if (Number.isFinite(contentLength) && contentLength > MAX_UPLOAD_BYTES) {
     return sendJson(res, 413, { error: '单个素材需小于 256 MB。' });
@@ -285,7 +216,7 @@ export function createServer() {
     if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/i.test(req.headers.host || '')) return fail(403);
     if (req.url === '/api/import-psd') return handlePsdImport(req, res, root);
     if (req.url === '/api/media') return handleMediaUpload(req, res);
-    if (req.url === '/api/workspace-assets') return collectWorkspaceAssets(req, res);
+    if (req.url === '/api/workspace-assets') return checkWorkspaceAssets(req, res);
     if (!['GET', 'HEAD'].includes(req.method)) return fail(405);
     const parsedUrl = new URL(req.url, 'http://localhost');
     if (parsedUrl.pathname === '/api/portrait-library') return handlePortraitLibrary(res);
@@ -297,7 +228,7 @@ export function createServer() {
       if (!entry) return fail(404);
       const { target, file } = entry;
       res.setHeader('Content-Type', mime[path.extname(target).slice(1).toLowerCase()]);
-      if (name === STUDIO_TEMPLATE) res.setHeader('Content-Disposition',
+      if (name === EXAMPLE_TEMPLATE || name === WORKSPACE_TEMPLATE) res.setHeader('Content-Disposition',
         "attachment; filename=\"replay-template.psd\"; filename*=UTF-8''" + encodeURIComponent(path.basename(name)));
       res.setHeader('X-Content-Type-Options', 'nosniff');
       res.setHeader('X-Replay-Studio', '2');

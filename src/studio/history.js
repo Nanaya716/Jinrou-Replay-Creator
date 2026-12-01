@@ -34,11 +34,6 @@ export class EditHistory {
     return point;
   }
 
-  updateProjects(update) {
-    for (const point of this.#undo) update(point.project);
-    for (const point of this.#redo) update(point.project);
-  }
-
   clear() {
     this.#undo.length = 0;
     this.#redo.length = 0;

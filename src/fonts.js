@@ -1,3 +1,5 @@
+import { assetURL } from './media/source.js';
+
 export const typefaces = {
   sans: { name: '黑体', family: '"Microsoft YaHei", "Noto Sans SC", sans-serif' },
   serif: { name: '宋体', family: '"Times New Roman", SimSun, "Songti SC", serif' },
@@ -71,7 +73,7 @@ export function createTypefaceLoader() {
         record = { src: definition.src, family: 'ReplayCustomFont' + ++customFontSerial, loaded: null, promise: null };
         const pending = record;
         // Canvas shares document.fonts across renderers; private aliases prevent project IDs from selecting another project's glyphs.
-        record.promise = Promise.resolve().then(() => new FontFace(pending.family, `url(${JSON.stringify(pending.src)})`).load()).then(face => {
+        record.promise = Promise.resolve().then(() => new FontFace(pending.family, `url(${JSON.stringify(assetURL(pending.src))})`).load()).then(face => {
           if (disposed || records.get(id) !== pending) throw new Error('字体加载已取消。');
           fontSet.add(face); pending.loaded = face;
         }).catch(error => {

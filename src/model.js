@@ -11,10 +11,9 @@ import { scenePresets, validateScenePresets, applyScenePresets } from './scene-p
 import { sceneResultsAt, sceneTextAt, scenePortraitAt } from './scene-content.js';
 import { stageLayers } from './stage-layers.js';
 import { color, name, number } from './validation/fields.js';
-import { copyMediaRecords } from './validation/media.js';
 import { validateProject } from './validation/project.js';
 
-export { SCENE_TYPES, FLOW_STAGES, FLOW_PARTS, MAX_SECONDS, SCRIPT_AUDIO_TRACKS, FONT_LIMITS,
+export { SCENE_TYPES, FLOW_STAGES, FLOW_PARTS, MAX_SECONDS, SCRIPT_AUDIO_TRACKS, MAX_FONTS,
   isSceneClip, isLockedStage, supportsVoteLayer } from './project-format.js';
 export { speechLeadIn, clipDuration, cueOffset, timeline, nightIntervals, nextDayStart, duration, frameAt } from './timeline.js';
 export { sceneResultsAt, sceneTextAt, scenePortraitAt, scenePresets, validateScenePresets, stageLayers, validateProject };
@@ -32,10 +31,7 @@ export function blankProject(title = '未命名对局') {
 }
 
 export function copyProject(project) {
-  return {
-    ...structuredClone({ ...project, assets: [], fonts: [] }),
-    ...copyMediaRecords(project),
-  };
+  return structuredClone({ ...project, fonts: project.fonts ?? [] });
 }
 
 export function organizationGroups(project, kind) {

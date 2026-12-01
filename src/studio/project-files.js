@@ -1,5 +1,5 @@
 import { validateProject } from '../model.js';
-import { checkFontFile, checkProjectFileSize, collectWorkspaceAssets } from '../local-files.js';
+import { checkFontFile, checkProjectFileSize, missingWorkspaceAssets } from '../local-files.js';
 import { uiMessages } from '../i18n.js';
 import { action, elements } from './dom.js';
 
@@ -71,7 +71,7 @@ export function createProjectFiles({ input, getState, activate, restoredDraft, s
     const { project, session, revision } = getState();
     const messages = uiMessages().saveProject;
     try {
-      const blob = new Blob([JSON.stringify(project)], { type: 'application/json' });
+      const blob = new Blob([JSON.stringify(validateProject(project))], { type: 'application/json' });
       checkProjectFileSize(blob);
       const name = (project.title.replace(/[<>:"/\\|?*\x00-\x1F]/g, '_') || '工程') + '.jinrou.json';
       let file = null;
@@ -80,7 +80,7 @@ export function createProjectFiles({ input, getState, activate, restoredDraft, s
         if (!file) file = await window.showSaveFilePicker({ suggestedName: name, types: fileTypes });
       }
       if (session !== getState().session) return false;
-      const missing = await collectWorkspaceAssets([...project.assets, ...(project.fonts || [])], { includePresetFonts: true });
+      const missing = await missingWorkspaceAssets([...project.assets, ...(project.fonts || [])]);
       if (session !== getState().session) return false;
       if (file) {
         await writeFile(file, blob);

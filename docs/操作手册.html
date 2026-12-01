@@ -12,12 +12,12 @@
 <div class="book"><nav aria-label="手册目录"><strong>制作手册</strong><a href="#start">导入并写第一句</a><a href="#psd">改自己的 PSD</a><a href="#skin">调整布景</a><a href="#players">人物与差分</a><a href="#layout">精调排版</a><a href="#speech">台词与停顿</a><a href="#notes">记录与日期</a><a href="#flow">结算、夜间讨论与片尾</a><a href="#audio">BGM 与音效</a><a href="#save">保存与导出</a><a href="#continue">开始下一局</a></nav><article>
 <section id="start"><h2>从模板进入第一段发言</h2><ol>
 <li>在桌面打开 <b>人狼 Replay Studio</b>。已有草稿会自动恢复。要开始另一局，点 <b>文件 → 新建对局</b>。</li>
-<li>点 <b>选择布景 PSD…</b> 导入自己的画面。配置了工作区模板时，也可点 <b>使用内置布景模板</b>。读取完成会显示讨论布景组件和名单人物的数量。</li>
+<li>点 <b>选择布景 PSD…</b> 导入自己的画面。需要示例时，点 <b>获取示例.psd</b>，选择保存位置，再导入保存的文件。配置了工作区模板时，也可点 <b>使用工作区模板</b>。读取完成会显示讨论布景组件和名单人物的数量。</li>
 <li>只让部分人物参演时，展开人物列表并取消勾选。点 <b>导入并开始编写</b> 进入脚本，选发言人，在当前段写台词。点 <b>预览本句</b> 核对出字与停顿，再点 <b>接下一句</b> 继续。想先调取景或排版，可在确认时选 <b>导入后继续调整</b>。</li>
 <li>按 <kbd>Ctrl+S</kbd> 保存为 <b>.jinrou.json</b>。下次打开这份工程即可继续。PSD 和工程可以分别备份。</li></ol>
-<p>已有 Replay JSON，在开局页点 <b>打开工程…</b>。工程可以保存在桌面或 <code>Workspace/工程/</code>。导入本地图片、音视频或字体后，软件会把副本放入 <code>Workspace/assets/imported/</code>，可以移动桌面原件。空工程可直接点 <b>开始编写发言</b> 写旁白，稍后再补人物和图片。</p>
-<p><b>换一台电脑继续制作</b>　把整份 <code>Workspace</code> 放到新机器的编辑器目录。如果 JSON 保存在桌面，同时复制这份 JSON，然后在新机器上点「打开工程…」。</p></section>
-<section id="psd"><h2>把模板改成自己的设计</h2><p>将默认模板放入 <code>Workspace/assets/village-final/templates/人狼演出模板.psd</code> 后，就可在开局页使用或下载。在绘图软件里另存副本，保留用途层名，换图或移动位置。保存为 8 位 RGB PSD，单文件上限 64 MiB。</p>
+<p>已有 Replay JSON，在开局页点 <b>打开工程…</b>。工程可以保存在桌面或 <code>Workspace/工程/</code>。导入图片、音视频或字体后，软件会把文件复制到 <code>Workspace/assets/imported/</code>，工程只记录相对路径。空工程可直接点 <b>开始编写发言</b> 写旁白，稍后再补人物和图片。</p>
+<p><b>换一台电脑继续制作</b>　将工程的 <code>Workspace</code> 内容按原目录结构复制到新机器上编辑器 EXE 同级的 <code>Workspace</code>。JSON 可以放在任意位置，通过「打开工程…」载入。使用 15 人示例时，复制示例分支中的工作区，再选择 <code>15人听狂村示例工程.json</code>。</p></section>
+<section id="psd"><h2>把模板改成自己的设计</h2><p>「获取示例.psd」提供随软件分发的 <code>人狼演出模板.psd</code>。在绘图软件里打开保存的副本，保留用途层名，换图或移动位置。保存为 8 位 RGB PSD，单文件上限 64 MiB。若要在开局页直接使用自己的模板，将它放入 <code>Workspace/assets/village-final/templates/人狼演出模板.psd</code>。</p>
 <p><b>【导入】</b>读取素材，<b>【定位】</b>读取矩形的位置和大小，<b>【仅预览】</b>留在 PSD 里作设计示例。打开定位组的小眼睛就能看到矩形，选中其中一层后按 <kbd>Ctrl+T</kbd> 调整。设计完毕后，点 <b>选择布景 PSD…</b>，一次导入讨论画面、名单与引用配置。示例开着也可以直接导入。</p>
 <table aria-label="模板中要改的图层"><thead><tr><th>想改什么</th><th>在 PSD 中的操作</th></tr></thead><tbody>
 <tr><td>讨论画面</td><td>替换「背景、边框、笔记板、名牌」。在「版位」组移动或缩放立绘、姓名、台词、笔记正文、处刑记录和死体记录等区域。在「讨论布景 → 频道 UI」分别编辑普通讨论、共有频道和人狼频道的外观。</td></tr>

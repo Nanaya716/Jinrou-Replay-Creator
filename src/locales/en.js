@@ -1,4 +1,14 @@
 export default {
+  scenePsd: {
+    title: 'Import a scene',
+    hint: 'Import a background, frame and roster portraits from a PSD.',
+    choose: 'Choose scene PSD…',
+    getExample: 'Get example PSD',
+    useWorkspace: 'Use workspace template',
+    saveWorkspace: 'Download workspace template',
+    unavailable: 'The selected PSD template could not be read.',
+    saveFailed: reason => 'Could not save the PSD. ' + reason,
+  },
   export: {
     mp4FileType: 'MP4 video',
     title: 'Export project',
