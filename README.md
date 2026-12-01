@@ -33,7 +33,7 @@
 | `automation/` | CLI、MCP 服务及共用的工程读写与校验入口。 |
 | `desktop/` | Windows 桌面宿主、桌面服务、素材存储与 PSD 解析。 |
 | `desktop/vendor/` | WebView2 SDK 程序集、加载器和许可证。 |
-| `docs/` | 操作、维护和自动化接口文档。 |
+| `docs/` | [操作手册](docs/操作手册.html)、[AI 接入](docs/AI接入.md)和[维护手册](docs/维护手册.md)。编辑器的「帮助」打开图文操作手册，截图在 `images/`。 |
 | `scripts/` | Windows 独立版打包和验收脚本。 |
 | `src/` | 前端入口、工程模型、时间线及音视频导出。 |
 | `src/locales/` | 中英文界面词典。 |

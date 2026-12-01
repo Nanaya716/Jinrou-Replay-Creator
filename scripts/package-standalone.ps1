@@ -34,6 +34,9 @@ $files['templates/人狼演出模板.psd'] = Join-Path $projectRoot 'templates/�
 foreach ($file in @('index.html', 'package.json', 'server.mjs', 'desktop/server.mjs', 'desktop/psd-service.mjs', 'desktop/media-vault.mjs', 'desktop/psd-import.py', 'desktop/psd_text_variants.py', 'desktop/render-text-variants.jsx', 'docs/操作手册.html', 'docs/AI接入.md', 'assets/brand/replay-studio.png', 'assets/brand/replay-studio.ico')) {
   $files[$file] = Join-Path $projectRoot $file
 }
+Get-ChildItem -LiteralPath (Join-Path $projectRoot 'docs/images') -File -Filter '*.webp' | ForEach-Object {
+  $files['docs/images/' + $_.Name] = $_.FullName
+}
 Get-ChildItem -LiteralPath (Join-Path $projectRoot 'automation') -File -Filter '*.mjs' | ForEach-Object {
   $files['automation/' + $_.Name] = $_.FullName
 }

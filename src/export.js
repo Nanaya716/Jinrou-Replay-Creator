@@ -233,7 +233,17 @@ export async function exportPremiere(project, onProgress = () => {}, signal, ran
     }
     add('project.json', new Blob([JSON.stringify(project, null, 2)], { type: 'application/json' }));
     add('sequence.xml', new Blob([premiereXML(project, plan, sources)], { type: 'application/xml' }));
-    add('README.txt', new Blob([`导出范围：${plan.label}第 ${plan.startFrame + 1}–${plan.endFrame} 帧（${plan.frames} 帧，${project.fps} fps）。序列从 0 开始，画面与音频沿用所选视角的时序。\n此包保留该视角的工程与全部原素材，分段只减少渲染帧和 PNG，不减少源素材体积。\n\n`, `Jinrou Replay Creator — Premiere 分层交换包\n\n1. 完整解压 ZIP，再在 Adobe Premiere Pro 中导入 sequence.xml。\n2. 如果出现“链接媒体 / Locate”窗口，在 renders/ 或 media/ 中找到同名文件，并启用自动关联其他媒体。包内文件名唯一。由于解压位置事先未知，XML 使用 __JINROU_RELINK__ 路径占位符，需要首次手动重链接。请保留文件夹结构。\n\n分层规则与限制\n每个可见编辑器图层各占一条视频轨道，顺序从底到顶与编辑器一致，最底部额外保留画布底色。文字、姓名牌、立绘、裁剪、透明度、绿幕抠像、变换均按工程帧率烘焙成全画幅透明 PNG。连续蒙版字幕在推进期间逐帧烘焙；旧版逐字字幕与表情断句形成定时片段，停顿与静止画面会合并。关键帧运动和视频会逐帧烘焙。这些图层仍可在 Premiere 中单独移动、裁剪、增删，但文字与特效参数不是 Premiere 原生可编辑效果。\n\nmedia/ 保留所有原始素材，可用于在 Premiere 中手动替换烘焙片段。project.json 是该视角的工程副本，可重新导入本制作器。跨机继续编辑时请一并复制原工程的 Workspace，保留相对目录。包内 Workspace/assets/imported/ 另存了此工程导入的外部字体。\n\n音频与视频原声音轨单独保留媒体及图层音量。浏览器与 Premiere 的编解码器、声道映射可能不同，导入后请检查音量、左右声道、字体外观、起止时刻与音画同步。本包未经已安装的 Premiere 实机导入验证。\n\n导出保护上限：${PREMIERE_LIMITS.frames} 时间线帧、${PREMIERE_LIMITS.images} 张 PNG、累计 ${PREMIERE_LIMITS.pixels} 像素、${PREMIERE_LIMITS.bytes / 1024 / 1024} MB 文件。ZIP 使用无压缩条目，不需要安装依赖。帧数或 PNG 触限时可分段导出；全部源素材本身超限时须先减小素材。\n`], { type: 'text/plain;charset=utf-8' }));
+    const guide = [
+      '人狼 Replay Studio · Premiere 分层包',
+      `${plan.label} · 第 ${plan.startFrame + 1} 至 ${plan.endFrame} 帧 · ${project.fps} fps`,
+      '',
+      '1. 解压整个 ZIP，在 Premiere Pro 中导入 sequence.xml。',
+      '2. 出现「链接媒体」时，在 renders/ 找同名 PNG，在 media/ 找同名原素材，启用自动关联其他媒体。',
+      '3. 在序列中逐轨调整画面或音频。要改字幕文字或表情，请在 Replay Studio 修改工程后重新导出。',
+      '',
+      'project.json 保存所选视角的工程。换机继续制作时，把原工程的 Workspace 内容复制到新电脑的 Replay Studio 工作区，再打开 project.json。',
+    ].join('\n');
+    add('README.txt', new Blob([guide], { type: 'text/plain;charset=utf-8' }));
     abort(signal); onProgress(0.92, progressText.premiereZip);
     const blob = await buildZip(entries, signal);
     abort(signal); const result = download(blob, `${exportFileStem(project.title)}${plan.suffix}-Premiere.zip`);

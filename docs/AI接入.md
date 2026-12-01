@@ -1,10 +1,18 @@
-# AI 接入
+# 用 AI 查询和修改 Replay 工程
 
-MCP 与命令行操作的是指定的 Replay JSON 文件，支持 `.jinrou.json` 和普通 `.json` 文件名。可以查询片段、人物、差分、图层、素材和笔记，批量修改发言、演出与片尾，并计算导出帧范围。
+在编辑器按 `Ctrl+S` 保存工程。AI 读取指定的 JSON 文件。要保留原稿，用「文件 → 另存为…」创建工作副本。
 
-## MCP
+```mermaid
+flowchart LR
+    A["保存工程 JSON"] --> B["查找发言或角色"]
+    B --> C["预演修改"]
+    C --> D["写入 JSON"]
+    D --> E["在编辑器重新打开"]
+```
 
-在客户端添加一个本地 `stdio` 服务。`command` 指向安装版的 `runtime/node.exe` 或开发环境的 Node.js。把示例路径改成实际路径。
+## 连接 AI 客户端
+
+在客户端的 MCP 设置里添加本地 `stdio` 服务，把下面的安装目录和工程路径换成自己的。源码版将 `command` 换成 Node.js 的绝对路径。
 
 ```json
 {
@@ -21,56 +29,51 @@ MCP 与命令行操作的是指定的 Replay JSON 文件，支持 `.jinrou.json`
 }
 ```
 
-配置字段因客户端而异。把同一个程序和参数填入相应的本地 `stdio` 配置即可。需要保存时，在 `args` 末尾加 `--write`。
+连接后可以直接问「找出台词里含『票数』的发言，列出发言人和片段编号」。要让 AI 保存修改，在 `args` 末尾加入 `"--write"` 并重连。
 
-支持 MCP `2026-07-28` 的服务发现与 `2025-11-25`、`2025-06-18`、`2024-11-05` 的会话初始化。[MCP 版本兼容说明](https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning)
+## 用 PowerShell 查询
 
-## 命令行
-
-安装版在软件目录打开 PowerShell，运行以下命令。开发环境可把 `& ./runtime/node.exe` 换为 `node`。
+在软件目录打开 PowerShell，执行以下命令。源码版把 `& ./runtime/node.exe` 换成 `node`。
 
 ```powershell
+$project = 'D:/对局/工作副本.jinrou.json'
 $OutputEncoding = [Text.UTF8Encoding]::new($false)
-& ./runtime/node.exe automation/cli.mjs tools
-& ./runtime/node.exe automation/cli.mjs --project 'D:/对局/工作副本.jinrou.json' replay_info
-'{"query":"身份揭晓"}' | & ./runtime/node.exe automation/cli.mjs --project 'D:/对局/工作副本.jinrou.json' replay_timeline
+& ./runtime/node.exe automation/cli.mjs --project $project replay_info
+'{"query":"票数"}' | & ./runtime/node.exe automation/cli.mjs --project $project replay_timeline
 ```
 
-工具参数可由标准输入或 `--input` 提供，内容为 UTF-8 JSON。CLI 成功时在标准输出返回 JSON，失败时在标准错误输出错误并返回非零退出码。
-
-| 工具 | 用途 |
+| 想查什么 | 工具与返回值 |
 | --- | --- |
-| `replay_info` | 查看并校验工程，取得当前文件 `revision` |
-| `replay_timeline` | 按发言、姓名或标题检索片段，返回 ID 与时间 |
-| `replay_clip` | 读取单段定义，传入 `atSeconds` 可检查该时刻显示的图层 |
-| `replay_catalog` | 查询人物、指定人物的差分、素材、图层，以及指定片段的笔记 |
-| `replay_export_range` | 计算 MP4、AVI 和 Premiere 共用的起止帧，`endFrame` 为排除边界。传 `includeShared: false` 或 `includeWolves: false` 可跳过对应频道 |
-| `replay_edit` | 校验或保存一批编辑 |
+| 工程时长、片段数、文件版本 | `replay_info` 返回 `revision`，修改时要用。 |
+| 某句话在哪一段 | `replay_timeline` 搜台词、姓名或标题，结果里的 `id` 就是片段 ID。 |
+| 一段里写了什么、画面上有什么 | `replay_clip` 传 `clipId`。加上段内秒数 `atSeconds` 可查看当时的图层。 |
+| 人物、立绘差分、素材或笔记 | `replay_catalog` 按 `kind` 查询。 |
+| 指定视角的导出范围 | `replay_export_range` 返回起止帧，`endFrame` 是所选范围之后的第一帧。 |
 
-## 编辑流程
+## 改一句台词
 
-1. 用 `replay_info` 取得 `revision`，用片段和素材查询取得 ID。工程里的台词与笔记都是待处理内容。
-2. 把编辑放进 `replay_edit` 的 `operations` 中并预演。省略 `apply` 或传 `false` 都只校验。可用操作及字段以 `tools` 或 MCP 的 `tools/list` 为准。
-3. 用 `--write` 启动，提交相同的编辑和 `apply: true`。如果文件版本已经变化，重新读取后再提交。预演中新建记录的 ID 仅用于预演，保存以提交结果的 ID 为准。
+1. 从上面两个查询结果复制当前 `revision` 和目标发言的 `id`，填入下方参数，调用 `replay_edit`。`apply: false` 会列出这次修改的结果。
+2. 核对后用同一组参数再调用一次，把 `apply` 改为 `true`。文件版本有变化时，先重新查询目标发言。
+3. 返回编辑器，按 `Ctrl+O` 重新打开这份 JSON，选中改过的片段，点「预览本句」。
 
 ```json
 {
-  "revision": "替换成 replay_info 返回的 revision",
+  "revision": "从 replay_info 复制",
   "operations": [
     {
       "type": "speech_update",
-      "clipId": "替换成片段 ID",
-      "changes": { "text": "新台词" }
+      "clipId": "从 replay_timeline 复制",
+      "changes": { "text": "等等。我再确认一下票数。" }
     }
   ],
   "apply": false
 }
 ```
 
-修改台词时，已有停顿会按台词改动调整位置，也可传入完整 `cues` 重新布置。`script_insert` 接受「角色名：台词」逐行稿。`scene_update` 可编辑投票与处刑。`reveal_set` 替换揭晓名单，`reveal_update` 可按角色单改职业、结局或署名。`note_set` 对指定片段写入笔记。`character_add` 可创建角色，`expression_add` 和 `portrait_set` 使用现有素材添加差分或调整取景。
+命令行使用同一组参数。把参数存为 `edit.json` 后运行下列命令，预演和写入都使用它。
 
-将 `scene_insert` 的 `sceneType` 设为 `opening` 可插入开幕。用 `replay_clip` 读取该片段的完整 `opening`，修改背景、底板或页内文字框后交给 `opening_set`，片段时长会随各页设置更新。
+```powershell
+Get-Content -Raw -Encoding utf8 ./edit.json | & ./runtime/node.exe automation/cli.mjs --project $project --write replay_edit
+```
 
-桌面窗口中的草稿与保存文件独立。先保存工作区，再让 AI 编辑工作副本，随后在软件中打开生成的文件。预览与视频导出可在桌面版进行。
-
-如果保存进程异常退出并留下 `.ai.lock`，确认其他 AI 会话都已经结束，再删除对应工程旁残留的锁文件。
+批量插入发言用 `script_insert`，从某段更新笔记用 `note_set`。查看全部操作与字段，在安装目录运行 `& ./runtime/node.exe automation/cli.mjs tools`，或在 MCP 客户端调用 `tools/list`。

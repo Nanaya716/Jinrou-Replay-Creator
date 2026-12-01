@@ -33,7 +33,9 @@ const required = new Set(['index.html', 'docs/操作手册.html', 'assets/brand/
 const html = await readFile(local('index.html'), 'utf8');
 for (const match of html.matchAll(/(?:src|href)="\/(src\/[^"?#]+)"/g)) required.add(match[1]);
 const help = await readFile(local('docs/操作手册.html'), 'utf8');
-for (const match of help.matchAll(/src="\.\.\/(assets\/[^"?#]+)"/g)) required.add(match[1]);
+for (const [, src] of help.matchAll(/<(?:img|source)\b[^>]*\ssrc(?:set)?="([^"]+)"/g)) {
+  required.add(path.posix.join('docs', src));
+}
 for (const file of await readdir(local('src'), { recursive: true })) {
   if (/\.(js|css)$/.test(file)) required.add('src/' + file.split(path.sep).join('/'));
 }

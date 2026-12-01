@@ -2,47 +2,173 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>从零开始 · 人狼 Replay Studio</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>操作手册 · 人狼 Replay Studio</title>
   <style>
-    *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:#f7f8fa;color:#29313a;font:15px/1.85 "Segoe UI","Microsoft YaHei UI",sans-serif}main{max-width:1120px;margin:auto;padding:38px 28px 70px}header{margin-bottom:26px}h1{font-size:30px;line-height:1.4;margin:0 0 10px}h2{font-size:23px;line-height:1.5;margin:0 0 16px}h3{font-size:17px;margin:22px 0 6px}p{margin:10px 0}a{color:#286b68;text-underline-offset:3px}a:focus-visible{outline:3px solid #286b68;outline-offset:3px}.book{display:grid;grid-template-columns:170px minmax(0,1fr);gap:28px}nav{position:sticky;top:24px;align-self:start;font-size:13px}nav a{display:block;padding:5px 0;text-decoration:none}nav strong{display:block;margin-bottom:8px;color:#697580}section{scroll-margin-top:20px;background:white;border:1px solid #e0e5e8;border-radius:12px;padding:26px 30px;margin-bottom:18px}ol,ul{padding-left:1.6em}li{margin:9px 0}li::marker{font-weight:650}.lead{color:#5b6874;font-size:16px}.note{padding:11px 15px;background:#edf5f2;border-left:3px solid #7da799;border-radius:0 6px 6px 0}.muted{color:#64717e;font-size:13px}kbd{font:inherit;font-size:12px;background:#f4f6f7;border:1px solid #d7dee2;border-radius:4px;padding:2px 6px;white-space:nowrap}table{border-collapse:collapse;width:100%;margin:14px 0}th,td{text-align:left;vertical-align:top;padding:10px;border-bottom:1px solid #e0e5e8}th{font-weight:650;background:#f5f7f8}pre{white-space:pre-wrap;background:#f5f7f8;border:1px solid #e0e5e8;border-radius:7px;padding:14px;font:14px/1.9 "Microsoft YaHei UI",sans-serif}footer{font-size:13px;color:#697580;padding:4px 0} @media(max-width:780px){main{padding:24px 15px 45px}.book{display:block}nav{position:static;display:flex;flex-wrap:wrap;gap:3px 15px;margin-bottom:20px}nav strong{width:100%;margin:0}section{padding:22px 19px}h1{font-size:26px}h2{font-size:21px}}@media print{body{background:white}main{padding:0}nav{display:none}.book{display:block}section{border:0;border-radius:0;padding:16px 0;margin:0}h2,h3{break-after:avoid}table{break-inside:avoid}}
+    :root { color-scheme: light; --ink: #202b2c; --accent: #126361; --line: #cbd8d5; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #fcfcf8; color: var(--ink); font: 16px/1.75 Inter, "Microsoft YaHei UI", system-ui, sans-serif; }
+    main { max-width: 960px; margin: auto; padding: 40px clamp(16px, 4vw, 44px) 56px; }
+    header { padding-bottom: 18px; }
+    h1, h2, h3 { line-height: 1.35; }
+    h1 { margin: 0 0 10px; font-size: clamp(26px, 4vw, 38px); }
+    h2 { margin: 0 0 12px; font-size: clamp(22px, 3vw, 28px); }
+    h3 { margin: 20px 0 5px; font-size: 18px; }
+    p { margin: 7px 0 12px; }
+    nav { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 12px 0; border-block: 1px solid var(--line); }
+    a, summary { color: var(--accent); text-underline-offset: 3px; }
+    a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    section { padding: 28px 0; border-bottom: 1px solid var(--line); scroll-margin-top: 16px; }
+    ol { margin: 0 0 12px; padding-left: 1.6em; }
+    li { padding-left: .2em; margin-bottom: 7px; }
+    li::marker { color: var(--accent); font-weight: 700; }
+    kbd, code { font: .9em/1.5 "Cascadia Mono", Consolas, monospace; }
+    kbd { padding: 1px 5px; border: 1px solid var(--line); border-radius: 3px; background: white; white-space: nowrap; }
+    code { overflow-wrap: anywhere; }
+    figure { margin: 14px 0 0; }
+    figure img { display: block; max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; }
+    .beside { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 24px; align-items: start; }
+    .beside figure { margin: 0; }
+    .note-panel { grid-template-columns: minmax(0, 1fr) minmax(240px, 36%); }
+    .export { grid-template-columns: minmax(0, 1fr) minmax(250px, 48%); }
+    details { margin-top: 14px; }
+    summary { cursor: pointer; font-weight: 650; }
+    footer { padding-top: 18px; font-size: 14px; }
+    @media (max-width: 680px) {
+      main { padding-top: 22px; }
+      .beside { display: block; }
+      .beside figure { margin-top: 14px; }
+      .speech-photo img, .note-panel img { max-width: min(100%, 350px); }
+    }
+    @media print {
+      body { background: white; }
+      main { padding: 0; }
+      nav, footer { display: none; }
+      section { padding: 14px 0; }
+      figure { break-inside: avoid; }
+      h2, h3 { break-after: avoid; }
+    }
   </style>
 </head>
-<body><main><header><h1>用一份 PSD 开始制作 Replay</h1><p class="lead">讨论画面的美术和排版放进 PSD，对局的台词、票数和公布时机在脚本里决定。</p></header>
-<div class="book"><nav aria-label="手册目录"><strong>制作手册</strong><a href="#start">导入并写第一句</a><a href="#psd">改自己的 PSD</a><a href="#skin">调整布景</a><a href="#players">人物与差分</a><a href="#layout">精调排版</a><a href="#speech">台词与停顿</a><a href="#notes">记录与日期</a><a href="#flow">结算、夜间讨论与片尾</a><a href="#audio">BGM 与音效</a><a href="#save">保存与导出</a><a href="#continue">开始下一局</a></nav><article>
-<section id="start"><h2>从模板进入第一段发言</h2><ol>
-<li>在桌面打开 <b>人狼 Replay Studio</b>。已有草稿会自动恢复。要开始另一局，点 <b>文件 → 新建对局</b>。</li>
-<li>点 <b>选择布景 PSD…</b> 导入自己的画面。需要示例时，点 <b>获取示例.psd</b>，选择保存位置，再导入保存的文件。配置了工作区模板时，也可点 <b>使用工作区模板</b>。读取完成会显示讨论布景组件和名单人物的数量。</li>
-<li>只让部分人物参演时，展开人物列表并取消勾选。点 <b>导入并开始编写</b> 进入脚本，选发言人，在当前段写台词。点 <b>预览本句</b> 核对出字与停顿，再点 <b>接下一句</b> 继续。想先调取景或排版，可在确认时选 <b>导入后继续调整</b>。</li>
-<li>按 <kbd>Ctrl+S</kbd> 保存为 <b>.jinrou.json</b>。下次打开这份工程即可继续。PSD 和工程可以分别备份。</li></ol>
-<p>已有 Replay JSON，在开局页点 <b>打开工程…</b>。工程可以保存在桌面或 <code>Workspace/工程/</code>。导入图片、音视频或字体后，软件会把文件复制到 <code>Workspace/assets/imported/</code>，工程只记录相对路径。空工程可直接点 <b>开始编写发言</b> 写旁白，稍后再补人物和图片。</p>
-<p><b>换一台电脑继续制作</b>　将工程的 <code>Workspace</code> 内容按原目录结构复制到新机器上编辑器 EXE 同级的 <code>Workspace</code>。JSON 可以放在任意位置，通过「打开工程…」载入。使用 15 人示例时，复制示例分支中的工作区，再选择 <code>15人听狂村示例工程.json</code>。</p></section>
-<section id="psd"><h2>把模板改成自己的设计</h2><p>「获取示例.psd」提供随软件分发的 <code>人狼演出模板.psd</code>。在绘图软件里打开保存的副本，保留用途层名，换图或移动位置。保存为 8 位 RGB PSD，单文件上限 64 MiB。若要在开局页直接使用自己的模板，将它放入 <code>Workspace/assets/village-final/templates/人狼演出模板.psd</code>。</p>
-<p><b>【导入】</b>读取素材，<b>【定位】</b>读取矩形的位置和大小，<b>【仅预览】</b>留在 PSD 里作设计示例。打开定位组的小眼睛就能看到矩形，选中其中一层后按 <kbd>Ctrl+T</kbd> 调整。设计完毕后，点 <b>选择布景 PSD…</b>，一次导入讨论画面、名单与引用配置。示例开着也可以直接导入。</p>
-<table aria-label="模板中要改的图层"><thead><tr><th>想改什么</th><th>在 PSD 中的操作</th></tr></thead><tbody>
-<tr><td>讨论画面</td><td>替换「背景、边框、笔记板、名牌」。在「版位」组移动或缩放立绘、姓名、台词、笔记正文、处刑记录和死体记录等区域。在「讨论布景 → 频道 UI」分别编辑普通讨论、共有频道和人狼频道的外观。</td></tr>
-<tr><td>本局人物</td><td>在「【导入】头像」组放入方形头像层，以人物姓名命名。立绘在软件内按人物单独导入，「【定位】立绘」控制发言人的位置与大小。旧式头像智能对象也可使用。</td></tr>
-<tr><td>日期和名单文字</td><td>在「【导入】名单文字」组编辑「【导入】日期」「【导入】名单标题」「【导入】人数标签」「【导入】人数」。日期和人数请保留为 Photoshop 文字层。日期文字是本局初始值，人数按当前片段统计。「第 1 日」等含单个数字的格式可按原有空格和前后文字生成后续日期。</td></tr>
-<tr><td>回复引用</td><td>在「【导入】引用」组更换卡面，在「【定位】引用版位」里调整引用名、引文和立绘。「【仅预览】引用示例」中的示例文字和立绘可移动或替换，实际引用在每句发言里填写。隐藏整个引用组可预览普通讨论。导入时，「【导入】引用框」自身的小眼睛开着就会读取卡面。</td></tr>
-</tbody></table><p>同一用途尽量保留一个对应组件。旧 PSD 可以在导入时展开布景组件手动指定；头像内的立绘仅用于还原头像。要设置人物默认立绘，从「本局设置 → 立绘与差分」选中人物，导入他的图片。</p>
-<p>名单文字保留 PSD 保存的字形。Windows 上有 Photoshop 和相应字体时，首次导入会用临时文字层生成 0–30 人及第 1–30 日的图像，可能需要约一分钟。生成的图像随工程保存，供预览和导出使用。输入其他日期文案时，编辑器按原字号、字色和本机字体排字。在 Photoshop 的「窗口 → 图层复合」可预览 11–25 人版式，软件按实际加入的名单人数排版。若想核对成片，可以在 Photoshop 中关闭「【定位】」组再对照。</p></section>
-<section id="skin"><h2>制作中更换画面</h2><p>在顶部 <b>本局设置</b> 返回素材配置。要更换当前局使用的设计，读入新版 PSD。已有名单时，选 <b>仅更新画面并返回脚本</b> 可保留人物与已写台词。需要追加人物时，在人物列表核对同名项，再明确加入。</p><p>要单独更换背景、名牌、引用框或其他组件，在 <b>边框与背景</b> 选择对应操作。PNG、JPG 和 WebP 均可导入，透明边框适合用 PNG。</p>
-</section>
-<section id="players"><h2>添加这一局的人物</h2><ol><li>切到 <b>本局人物</b>，点 <b>批量选择人物头像…</b>。可一次选多人的头像图片，软件生成头像取景和带红X的退场图，不自动设置立绘。</li><li>点人物缩略图，改 <b>本局显示姓名</b>。文件名只是初始建议。</li><li>点 <b>调整头像取景…</b>，拖动图片、调放大滑条，让脸部填满方框，点 <b>使用这个头像</b>。方向键可微调，Shift加快。</li><li>完成名单后打开 <b>立绘与差分</b>，选人物，点 <b>批量导入这个人物的立绘…</b>，一次多选他的所有图片。第一张自动用于预览，导入多张后可在 <b>默认立绘</b> 中更换。更换立绘不改变头像；暂时没有图可以之后再补。点 <b>调整基础比例与差分…</b>，统一调整人物基础比例和位置。人物基础调整对所有立绘生效，单张差分可另行微调。</li><li>用 <b>上移、下移</b> 调名单顺序；不参与的点 <b>移出本局名单</b>。</li></ol><p>名单按实际人数排正方形头像，支持1–30人。移出名单不删已写发言；要记录退场，在脚本里选中生效片段，打开 <b>玩家</b>，点头像后选择 <b>生存</b>、<b>白天退场</b> 或 <b>夜晚退场</b>。选中的是本段实际状态。点 <b>取消本段状态修改</b> 可删除这一段的记录，恢复前一段的状态。三种状态的头像图片可分别更换。</p></section>
-<section id="portrait-adjust"><h2>立绘比例、差分和吸附</h2><p>新导入的发言立绘按不透明的图像内容等比放大。标准版位的头顶距成片上缘约为总高度的 1/9 到 1/8，肩膀和衣摆可以延伸到布景边框、对白框后方。软件根据名单和笔记板之间的空位计算竖直中线，并把立绘上部轮廓对齐到中线。更改笔记板宽度后，新导入的发言立绘会随空位移动。已有工程若只想左右对齐，在调整窗口选好人物基础或单张立绘，点 <b>水平居中</b>，核对后点 <b>保存调整</b>。当前缩放、头顶留白和垂直偏移保持原值。</p><ol><li>在「立绘与差分」选人物，点 <b>调整基础比例与差分…</b>。制作中也能在本段展开「立绘与表情图片」，点 <b>调整人物立绘…</b>。</li><li>下拉选 <b>所有立绘的基础比例与位置</b>，可一起移动或缩放这个人物的所有图片。已有工程想把某一张放大到新构图，选中它后点 <b>自动取景（当前立绘）</b>。</li><li>直接拖动图片移动，拖右下角等比缩放，或用滚轮缩放。靠近画布、笔记等边缘时显示吸附辅助线，按住 <kbd>Alt</kbd> 暂停吸附。</li><li>特殊差分在下拉选择对应图片，单独调整比例和偏移；其他图片不变。点 <b>清除这张图的单独调整</b> 可清掉该图额外的比例和偏移。</li><li>数值可精确输入；预览获得焦点后用方向键微调，<kbd>Shift</kbd> 加快。点 <b>保存调整</b> 才写入，取消不改变工程。</li></ol><p class="note">后续换图保留人物基础设置，头像不受影响。吸附按图片实际可见的边缘计算，忽略透明留白；辅助线不会进入成片。</p></section><section id="layout"><h2>在画面上排版</h2><p>左右拖动属性名或数字即可调值，例如 <b>X、宽度、不透明度</b>。画布会在拖动时预览，松开鼠标应用，按 <kbd>Esc</kbd> 可取消本次拖动。按住 <kbd>Shift</kbd> 加快，按住 <kbd>Alt</kbd> 微调。单击数字可直接输入。在精细布景点一次 <b>撤销</b> 即可回到拖动前的位置。立绘调整窗口里的改动在点 <b>保存调整</b> 后写入工程。</p><ol><li>打开 <b>画面排版</b>。预览里会标出各区域。点要改的框，或在右侧 <b>调整区域</b> 下拉框中选它。框重叠时可用下拉框选中。</li><li>拖动框移动位置，拖右下角的方块改大小。要精确对齐，在右侧输入左、上、宽、高，单位是成片像素。调整生存表时，头像会跟着重新排列。</li><li>拖 <b>笔记板宽度</b> 改右栏宽度。笔记文本框随板子移动。</li><li>点 <b>开始编写发言</b>。已有脚本时，此按钮显示 <b>返回对局脚本</b>。以后点顶部 <b>本局设置</b> 可以继续调整。</li></ol></section>
-<section id="speech"><h2>写发言、加表情和停顿</h2><ol><li>左侧选发言，右侧 <b>本段</b> 选发言者、写台词，姓名和立绘自动跟随。</li><li>点 <b>接下一句</b> 继续；只需文字选旁白。中间下方按钮试播。</li><li>需要表情，展开 <b>立绘与表情图片</b>，导入差分，之后可从表情列表重复选。</li><li>例如输入 <b>等等。我再确认一下。</b>，把光标放在 <b>等等。</b> 后，点 <b>插入停顿</b>，填 <b>0.8秒</b>，在 <b>停顿后表情</b> 选差分或保持。</li></ol><p>播放时先显示「等等。」，保持原表情停0.8秒，等待结束后切表情，再按原速继续。改停顿后，后续片段自动重新计时。</p><h3>引用另一人的发言</h3><p>展开 <b>回复引用</b>，填 <b>名称</b> 和 <b>引文</b>，可选一张 <b>立绘</b>。名称和立绘均可留空；每句只保存一份引用，填写后自动在本句显示，不增加时长。点 <b>清除回复</b> 后整卡消失，其他句子的引用不变。已有旧黑色卡时，点 <b>套用模板引用卡</b> 更新为内置引用框。</p><p>内置模板的引用框与主框共用左右和底部木边。已有工程要更新美术，进 <b>本局设置 → 边框与背景 → 从 PSD 更新引用框…</b>，选择含引用框图层的 PSD。这一步只更新整局引用框和三个定位区。之后若在软件里挪过位置，可点 <b>套用 PSD 位置（整局）</b> 恢复上次导入的位置，也可撤销。选好引用立绘后，点 <b>调整引用立绘…</b>，点 <b>上半身</b> 就能从全身切到近景。拖动移动，滚轮或右下角手柄缩放，方向键微调。超出木框内缘的部分会裁掉。点 <b>保存调整</b> 应用到本句。整张卡片默认用0.25秒渐入、0.30秒渐出。可分别修改秒数，设为0关闭该方向，再点 <b>从本句播放</b> 看实际效果。位置和尺寸在 <b>本局设置 → 画面排版</b> 选择「引用框、引用名称、引文、引用立绘」逐项调整；字体在 <b>画面 → 字体与字幕</b> 调整。PSD 的「引用」组内可以打开「【定位】引用版位」查看三个定位矩形。</p><h3>已有很多台词</h3><p>点脚本栏 <b>工具 → 批量写入发言…</b>，每行写「姓名：台词」，姓名与本局角色一致：</p><pre>小青：我先说一下今天的想法。
-小白：请继续，我在听。
-旁白：讨论继续进行。</pre><p>不带姓名的下一行接续上一句。未知姓名会显示行号，整批不会只导入一半。插错用 <kbd>Ctrl+Z</kbd> 撤销。</p></section>
-<section id="timeline"><h2>看片段顺序与调整轨道</h2><p>左侧点一段即可选中并预览。脚本栏上方可写发言、插入流程，下方工具栏可上移、下移、复制或删除选中的段落。列表获得焦点时，按 ↑ 或 ↓ 切段，按 Home 或 End 跳到首段或末段。<b>工具</b> 菜单还可以在本段前插入发言、批量写入或打开流程预设。进入 <b>精细布景</b> 后，底部的 <b>片段总览</b> 会按顺序显示每段的发言人或流程名、台词摘要和时长。播放时会标出当前段。点卡片跳到该段预览，拖动卡片可调整顺序。</p><p>要逐帧调整某张图片或声音的起止位置，点 <b>展开图层轨道</b>，拖动对应色条的两端。点 <b>收起图层轨道</b> 回到总览。</p></section>
-<p>最大化窗口时，预览会在左右面板之间按画幅比例放大。点预览右上角的全屏按钮可以单独看成片，移动鼠标调出播放控件，按 <kbd>Esc</kbd> 返回。</p>
-<section id="notes"><h2>在指定片段更新笔记</h2><ol><li>在左侧点要开始变化的发言或流程，打开右侧 <b>笔记</b>，核对「从哪段起更新」。</li><li>在「文本框」选 <b>公开记录</b> 并输入正文。在 <b>整框字体与间距</b> 设置这个框的字体、字号、字距和行距。字距可填负数把字排紧，行距是两行之间的行高，单位均为成片像素。点 <b>导入字体…</b> 可选本机 TTF、OTF、WOFF 或 WOFF2，字体会随工程保存。展开 <b>更多文字样式</b> 可设字重、斜体、字色、对齐、字宽、描边和段后距。按回车分段时会多留段后距，自动折行只用行距。要强调几个字，先在正文里选中它们，再用上方 <b>选区字体</b>、字号、粗体、斜体、下划线或颜色方块。可只给一个判定或姓名着色。从网页或文档粘贴时，可带入支持的行内样式。用 <b>清除格式</b> 恢复选区的基础样式。</li><li>占卜结果和票数需要分别对齐时，点 <b>新增文本框</b>。新框使用当前框的文字样式，可以独立修改。展开 <b>文本框排版（整局）</b> 修改名称和左、上、宽、高。要求行距始终精确时，在「文字超出框时」选「保持字号和行距，裁切超出部分」。新框从当前片段显示。要保留前面片段的记录，点 <b>从本段隐藏</b>。要移除这个框及其在整局的全部记录，选中它后点 <b>删除文本框（整局）</b>。默认的「公开记录」和最后一个框也可以删除。误删可点顶部「撤销」，删空后仍可点「新增文本框」。</li><li>左侧对应片段会出现 <b>笔记更新</b>。指向标记能看到改动的文本框名称，点击可回到那一段。若同段修改了多个框，在右侧切换文本框。</li><li>在 <b>画面 → 本段起的日期</b> 修改日期。要从某段换景，选该段点 <b>从本段换背景…</b>。</li></ol><p class="note">文字、局部格式及显隐从所选段持续到下一次更新。整框的字体与间距、坐标和板宽作用于整局。要改台词、姓名或日期的字体与间距，到「画面 → 字体与字幕」选择对应文字。例如第三段才公布占卜结果，就选第三段写入，前两段会保留原来的记录。</p></section>
-<section id="flow"><h2>编排结算、夜间讨论和片尾</h2><p>选择插入位置的前一段，点 <b>插入流程</b>。投票、处刑、夜晚结算和白天开始都使用纯黑底，票表、姓名或公告文字自动渐入渐出。单条公告居中显示，票表按列排齐。</p>
-<h3>投票和处刑</h3><p>插入 <b>投票</b>，点 <b>带入存活玩家</b>，逐人填「投给」。需要强调某一行时填写标红姓名。下一段插入 <b>处刑</b>，核对公布人物及文字。需要改变名单时，明确设置从哪段起白天退场。</p>
-<h3>处刑后有人在夜间交谈</h3><p>选 <b>夜间讨论…</b>，按需要换成内置神社夜景或自己选择的背景，再确认。新段是普通发言，并带有场景起点。选发言人、写词、点 <b>接下一句</b>，夜景会持续到下次换景。在右侧 <b>笔记</b> 中填写夜间获得的信息，确认生效段是这句；回看之前的白天发言仍是之前的记录。</p>
-<h3>公布夜晚结果，回到白天</h3><p>选 <b>夜晚结算</b> 公布消息、死者或平安夜。需要清晨公告时插 <b>白天开始</b>。要恢复白天讨论画面，选择下一段发言，点左侧「场景 ＋」设白天背景。全局采用原讨论背景时，选回原布景即可。</p>
-<h3>逐人揭晓片尾身份</h3><p>身份揭晓会先播放黑场和「役职公布」标题，再逐人展示。右侧「役职公布标题」可调整字体、字号和颜色。点选片段可预览标题，用「从这一位播放」可直接播放当前角色。</p><p>在最后一轮结束后插入 <b>身份揭晓</b>，点 <b>带入本局名单</b>，或从「添加角色」逐个选择。切换「当前角色」，填写真实职业、结局和中之人。署名留空时隐藏。可以为每位角色单独选片尾立绘、调位置和缩放，职业颜色也可修改。</p>
-<p>用 <b>上移</b>、<b>下移</b> 或展开 <b>拖动调整出场顺序</b> 排列登场顺序。点 <b>从这一位播放</b>，按立绘、姓名、职业、结局及署名的顺序看完整演出。每位角色占 11.3 秒。</p></section>
-<section id="audio"><h2>在对局脚本中添加 BGM 和音效</h2><p>选中一段，在「场景 ＋」同一行点击 <b>音轨 ＋</b>。BGM 可以从所选段开头开始，跨段播放。勾选「到白天时结束」，音乐从设定的起点播到下一次白天开始，选区较短时循环播放。导出时，结束点和已启用的渐出会跟随所选视角的白天开始。音效默认绑定到所选段，起止时间从段首计算。同轨音频重叠时，起点较晚的一条会接替前一条。</p><p>选好音频后，在<b>试听与截取</b>拖动两端确定素材入点和出点。把试听光标拖到选区内任意位置，按 <kbd>Space</kbd> 开始试听，再按一次暂停。<b>设入点</b>、<b>设出点</b>直接采用光标位置。工程内的起点和终点单独设置，终点留空时随选区播完。勾选<b>声音渐入</b>或<b>声音渐出</b>并设置时长。</p><p>勾选<b>在片段里显示曲名</b>可以编辑默认由文件名带入的一行文字，并设置显示片段、出现时间和持续时长。打开<b>音轨 ＋ → 曲名文本框</b>可以拖动文本框定位，用右下角改变大小，并设置文字对齐、字体、字号、字距、颜色、不透明度和描边。启用自动缩小时，长曲名会缩到一行。整局的曲名都使用这套设置淡入淡出。</p><p>对局脚本旁的绿色音轨是 BGM，紫色是音效。拖动色条可移动工程时段，拖动两端可调整起止。拖动时会吸附片段边界、播放头和同轨音频边界，按住 <kbd>Alt</kbd> 可临时关闭吸附。勾选「到白天时结束」后，拖动色条可调整起点，拖动下端可提前结束。把下端拉回白天开始时，结束点重新跟随各个视角的白天开始。单击色条打开音频设置，「音轨 ＋ → 管理音轨」可以查看已添加的声音。</p></section>
-<section id="save"><h2>保存工程，再导出成片</h2><table aria-label="保存和导出"><thead><tr><th>操作</th><th>得到什么</th><th>用途</th></tr></thead><tbody><tr><td><b>Ctrl+S 保存</b></td><td>.jinrou.json工程</td><td>继续修改和备份，下次用「打开工程…」。</td></tr><tr><td><b>导出 → 成片视频（MP4）</b></td><td>.mp4 视频</td><td>整局或指定范围的成片，适合观看和投稿。</td></tr><tr><td><b>导出 → 成片视频（AVI）</b></td><td>.avi 视频</td><td>按范围导出逐帧画面与声音。</td></tr><tr><td><b>导出 → Premiere分层包</b></td><td>XML、定时PNG和素材</td><td>到PR精修；文字和部分效果已烘焙。</td></tr></tbody></table><p>首次保存时选择目录。工程文件和外部媒体需要一起备份。在导出窗口分别选择是否保留共有频道和人狼频道，可从同一份工程生成四种视角。点击「预览所选视角」核对时长和音画，然后选「成片视频（MP4）」保存整局。「MP4 画质」默认是「高清」，保留工程分辨率，优先保持切镜和立绘差分首帧的细节。「标准」适合较小的文件。选「自定义」即可调整输出分辨率与码率，成片保留原画幅比例。需要截取区间时，用「从」和「到（含本段）」指定片段，留空终点会包含工程尾奏。AVI 和 Premiere 达到帧数上限时可缩短范围。Premiere 包含所选视角的工程与源素材。</p><p><kbd>Ctrl+S</kbd> 保存，<kbd>Ctrl+O</kbd> 打开，<kbd>Ctrl+Z</kbd> 撤销，<kbd>Space</kbd> 播放／暂停。播放时左侧脚本会跟随当前片段，蓝色横线显示段内进度。</p></section>
-<section id="continue"><h2>继续已有作品，或开始新的一局</h2><ul><li>继续修改：按 <b>Ctrl+S</b> 保存，以后用 <b>文件 → 打开工程…</b> 继续。</li><li>全新制作：选 <b>文件 → 新建对局</b>，从空名单和空台词开始，直接导入本局素材。</li><li>使用当前人物开新局：选 <b>用当前人物开新一局</b>，保留人物、图片和版式，重置生存状态、日期、笔记和发言。</li></ul><p>新建对局不会删除源PSD或素材。移动软件时请移动整个独立软件文件夹；正式作品另存工程文件备份。</p></section>
-</article></div></main></body></html>
+<body>
+  <main id="top">
+    <header>
+      <h1>人狼 Replay Studio 操作手册</h1>
+      <p>双击 <strong>人狼 Replay Studio.exe</strong> 开始制作。继续已有对局，按 <kbd>Ctrl+O</kbd> 选择工程 JSON。<a href="#transfer">在另一台电脑打开工程</a></p>
+    </header>
+    <nav aria-label="手册目录">
+      <a href="#start">新建与导入</a><a href="#players">人物与立绘</a><a href="#speech">写发言</a>
+      <a href="#flow">流程与配乐</a><a href="#notes">笔记与退场</a><a href="#save">保存与导出</a>
+    </nav>
+
+    <section id="start">
+      <h2>新建对局，导入布景</h2>
+      <ol>
+        <li>在「素材与开局」点 <strong>选择布景 PSD…</strong>。第一次试做，可以先点 <strong>获取示例.psd</strong>，选位置保存，再选择这份 PSD。</li>
+        <li>在导入窗口勾选本局人物，点 <strong>导入并开始编写</strong>。名单里会出现所选人物的姓名和头像。</li>
+      </ol>
+      <p>想先试写旁白，直接点 <strong>开始编写发言</strong>。已经在编辑另一局时，从 <strong>文件 → 新建对局</strong> 回到开局页。</p>
+      <figure>
+        <img src="images/start.webp" alt="素材与开局页，上方是开始编写和打开工程，下方是选择布景 PSD 和获取示例按钮" width="1055" height="440">
+      </figure>
+      <details id="psd">
+        <summary>怎样修改示例 PSD？</summary>
+        <p>在绘图软件打开示例，替换 <strong>【导入】</strong> 组里的背景、边框和头像。用角色姓名命名头像层，移动 <strong>【定位】</strong> 矩形安排立绘和字幕。<strong>【仅预览】</strong> 组用来对照排版。保存为 8 位 RGB PSD，再回到编辑器导入。</p>
+        <p>给已有对局换布景时，打开 <strong>本局设置 → 素材与开局</strong>，选新版 PSD，再点 <strong>仅更新画面并返回脚本</strong>，即可沿用原名单和台词。</p>
+      </details>
+    </section>
+
+    <section id="players">
+      <h2>给人物添加立绘和表情</h2>
+      <ol>
+        <li>打开 <strong>本局设置 → 立绘与差分</strong>，点选一个人物，再点 <strong>批量导入这个人物的立绘…</strong>。一次选中这个人的常服、微笑等图片。</li>
+        <li>首次导入的第一张会成为默认立绘。导入多张后，可在 <strong>默认立绘</strong> 中更换。需要调整大小或位置，点 <strong>调整基础比例与差分…</strong>，拖动或缩放后点 <strong>保存调整</strong>。</li>
+      </ol>
+      <p>要增加新角色，到 <strong>本局人物 → 批量选择人物头像…</strong> 添加头像，再修改「本局显示姓名」。</p>
+      <figure>
+        <img src="images/portraits.webp" alt="立绘与差分页，已选中小青，人物姓名下方有批量导入立绘按钮" width="1055" height="620" loading="lazy">
+      </figure>
+      <details id="layout">
+        <summary>怎样移动画面里的名单、立绘或笔记板？</summary>
+        <p>打开 <strong>本局设置 → 画面排版</strong>，在「调整区域」选对应的框。拖动框可移动，拖右下角可缩放。完成后点 <strong>返回对局脚本</strong>。</p>
+      </details>
+    </section>
+
+    <section id="speech">
+      <h2>写发言，设置停顿和表情</h2>
+      <ol>
+        <li>在左侧脚本点选一段，在右侧 <strong>本段</strong> 选择 <strong>发言者</strong>，输入台词，例如「等等。我再确认一下票数。」</li>
+        <li>把光标放在「等等。」后，点 <strong>插入停顿</strong>，在「停顿 / 秒」填 <strong>0.8</strong>。人物有多张立绘时，可在「第 2 段立绘」选停顿结束后的表情。</li>
+        <li>点 <strong>预览本句</strong> 从这一句开始播放。点 <strong>接下一句</strong>，选择下一位发言者。</li>
+      </ol>
+      <figure class="speech-photo">
+        <picture>
+          <source media="(max-width: 680px)" srcset="images/speech-detail.webp" width="500" height="900">
+          <img src="images/speech.webp" alt="小青的第一句发言，台词下方显示停顿秒数、预览本句和接下一句" width="1055" height="740" loading="lazy">
+        </picture>
+      </figure>
+      <details>
+        <summary>批量写入台词，或引用另一句发言</summary>
+        <p>选中插入位置的前一段，点 <strong>工具 → 批量写入发言…</strong>。可以粘贴每行一条的「姓名：台词」，也可以通过 <strong>选择本地 Log 文件</strong> 读入 <code>.md</code> 或 <code>.txt</code>。点 <strong>插入发言</strong>。</p>
+        <p>给单句加引用，在右侧展开 <strong>回复引用</strong>，填写名称和引文，按需选引用立绘。</p>
+      </details>
+    </section>
+
+    <section id="flow">
+      <h2>插入投票、夜间讨论和配乐</h2>
+      <div class="beside">
+        <div>
+          <ol>
+            <li>选中讨论的最后一句，点 <strong>插入流程 → 投票</strong>。在右侧点 <strong>带入存活玩家</strong>，逐行填写「投给」，再点 <strong>预览计票动画</strong>。</li>
+            <li>选中投票段，再用 <strong>插入流程</strong> 添加处刑、夜晚结算或白天开始。在右侧「本段」填写公告。需要夜间发言时选 <strong>夜间讨论…</strong>。</li>
+          </ol>
+          <h3 id="audio">从指定片段开始配乐</h3>
+          <p>选起始片段，点脚本栏的 <strong>音轨 ＋ → 添加 BGM…</strong> 或 <strong>添加音效…</strong>，选择音频。在「试听与截取」拖动两端选取要播放的部分，点 <strong>添加</strong>。夜间的 BGM 可以勾选 <strong>到白天时结束</strong>。</p>
+        </div>
+        <figure>
+          <img src="images/flow.webp" alt="脚本栏的插入流程菜单，列出投票、处刑、夜晚结算、白天开始和夜间讨论等选项" width="350" height="450" loading="lazy">
+        </figure>
+      </div>
+    </section>
+
+    <section id="notes">
+      <h2>在某句发言更新笔记和退场状态</h2>
+      <div class="beside note-panel">
+        <div>
+          <ol>
+            <li>在脚本点选记录要出现的那一段，打开右侧 <strong>笔记</strong>，核对「从哪段起更新」。</li>
+            <li>在「文本框」选 <strong>公开记录</strong>，写下占卜结果或票数。记录从这一段开始显示，持续到下次修改。点左侧的 <strong>笔记更新</strong> 标记可以回到修改处。</li>
+            <li>要单独放一栏，点 <strong>新增文本框</strong>。要突出某个名字，先选中正文里的字，再选颜色或粗体。</li>
+          </ol>
+          <h3>让头像从这一段起显示退场</h3>
+          <p>选中生效片段，打开 <strong>玩家</strong>，点人物头像，选择 <strong>白天退场</strong> 或 <strong>夜晚退场</strong>。</p>
+        </div>
+        <figure>
+          <img src="images/notes.webp" alt="笔记面板已选第一段和公开记录文本框，正文显示第 1 日的投票记录" width="500" height="790" loading="lazy">
+        </figure>
+      </div>
+    </section>
+
+    <section id="save">
+      <h2>保存工程，导出视频</h2>
+      <div class="beside export">
+        <div>
+          <ol>
+            <li>按 <kbd>Ctrl+S</kbd>，选择工程 JSON 的保存位置。之后可以用 <kbd>Ctrl+O</kbd> 打开继续编辑。</li>
+            <li>点右上角 <strong>导出</strong>。按需要勾选 <strong>保留共有频道</strong> 和 <strong>保留人狼频道</strong>。只导出几段时，设置「从」和「到（含本段）」。</li>
+            <li>点 <strong>预览所选视角</strong> 核对内容，返回后选 <strong>成片视频（MP4）</strong>，指定保存位置。</li>
+          </ol>
+          <p>要输出 AVI，选 <strong>成片视频（AVI）</strong>。要在 Premiere 里分层剪辑，选 <strong>Premiere 分层包</strong>，解压后在 Premiere 导入 <code>sequence.xml</code>。</p>
+          <h3 id="transfer">在另一台电脑打开工程</h3>
+          <p>带上工程 JSON 和配套的 <code>Workspace</code>。把工作区内容按原目录结构复制到新电脑上与 EXE 同级的 <code>Workspace</code>。启动编辑器，点 <strong>打开工程…</strong> 选择 JSON。</p>
+          <p>JSON 可以放在桌面。它记录的 <code>assets/…</code> 对应 <code>Workspace/assets/…</code> 里的图片、声音和字体。</p>
+        </div>
+        <figure>
+          <img src="images/export.webp" alt="导出窗口中可勾选频道，选择起止片段，并选择 MP4、AVI 或 Premiere 分层包" width="515" height="640" loading="lazy">
+        </figure>
+      </div>
+    </section>
+    <footer><a href="#top">回到目录</a></footer>
+  </main>
+</body>
+</html>

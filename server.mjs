@@ -30,6 +30,7 @@ const brandFiles = new Set(['assets/brand/replay-studio.png', 'assets/brand/repl
 export function publicFile(name) {
   if (name.includes('\\') || /[\x00-\x1f:]/.test(name) || name.split('/').some(part => part === '..' || part === '.')) return false;
   return name === 'index.html' || name === 'docs/操作手册.html' || name === EXAMPLE_TEMPLATE || name === WORKSPACE_TEMPLATE
+    || /^docs\/images\/[a-z0-9-]+\.webp$/.test(name)
     || /^src\/[a-z0-9_./-]+\.(js|css)$/i.test(name) || brandFiles.has(name) || isWorkspaceMediaPath(name);
 }
 
