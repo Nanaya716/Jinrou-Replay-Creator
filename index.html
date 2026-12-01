@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#14161a">
+  <link rel="icon" type="image/png" href="/assets/brand/replay-studio.png">
+  <link rel="stylesheet" href="/src/theme.css">
+  <link rel="stylesheet" href="/src/studio.css">
+  <link rel="stylesheet" href="/src/panels.css">
+  <link rel="stylesheet" href="/src/workspace.css">
+  <link rel="stylesheet" href="/src/simple.css">
+  <link rel="stylesheet" href="/src/flow-settings.css">
+  <link rel="stylesheet" href="/src/avatar-editor.css">
+  <link rel="stylesheet" href="/src/preparation.css">
+  <link rel="stylesheet" href="/src/number-field.css">
+  <link rel="stylesheet" href="/src/window-chrome.css">
+  <title>人狼 Replay Studio</title>
+</head>
+<body data-view="speech">
+  <header class="topbar">
+    <div class="wordmark"><img src="/assets/brand/replay-studio.png" width="30" height="30" alt="" draggable="false"><span>人狼 <b>Replay</b></span></div>
+    <div class="top-divider"></div>
+    <button id="file-menu" class="text-btn" aria-haspopup="menu">文件 <i data-icon="chevron-down"></i></button>
+    <div id="project-name-wrap"><button id="project-name" title="重命名工程"></button></div>
+    <nav class="work-modes" aria-label="编辑方式">
+      <button id="edit-prepare" class="text-btn" aria-pressed="false" aria-controls="preparation-nav preparation-panel">准备本局</button>
+      <button id="edit-speech" class="text-btn" aria-pressed="true" aria-controls="script-panel simple-panel"><i data-icon="edit"></i>对局脚本</button>
+      <button id="edit-layout" class="text-btn" aria-pressed="false" aria-controls="left-panel right-panel timeline-panel" title="精细调整图层、素材与时间线"><i data-icon="move"></i>精细布景</button>
+    </nav>
+    <div class="top-actions">
+      <span id="save-status" role="status"></span>
+      <span class="top-divider"></span>
+      <button class="icon-btn" id="undo" aria-label="撤销" title="撤销 (Ctrl+Z)" data-icon="undo"></button>
+      <button class="icon-btn" id="redo" aria-label="重做" title="重做 (Ctrl+Shift+Z)" data-icon="redo"></button>
+      <button id="save-project" class="text-btn save-btn" title="保存工程文件 (Ctrl+S)" aria-label="保存工程"><i data-icon="save"></i><span>保存</span></button>
+      <button class="icon-btn theme-toggle-btn" id="theme-toggle" aria-label="切换暗夜或日间主题" title="切换暗夜 / 日间工作台主题" data-icon="day"></button>
+      <a class="text-btn help-link" href="/docs/操作手册.html" target="_blank" rel="noopener" title="打开图文操作手册">帮助</a>
+      <button id="export" class="export-btn"><i data-icon="upload"></i><span>导出</span></button>
+      <div id="window-controls" role="group" aria-label="窗口控制" hidden>
+        <button type="button" data-window-command="minimize" aria-label="最小化" title="最小化"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10"/></svg></button>
+        <button type="button" data-window-command="toggle-maximize" aria-label="最大化" title="最大化">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path class="maximize-glyph" d="M3.5 3.5h9v9h-9z"/><path class="restore-glyph" d="M5.5 3.5h7v7m-9-5h7v7h-7z"/></svg>
+        </button>
+        <button type="button" data-window-command="close" aria-label="关闭窗口" title="关闭窗口"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8"/></svg></button>
+      </div>
+    </div>
+  </header>
+  <main id="workspace">
+    <aside id="preparation-nav" aria-label="本局素材与设置"></aside>
+    <aside id="preparation-panel" aria-label="本局素材配置"></aside>
+    <aside id="script-panel" aria-label="对局脚本">
+      <header class="script-head">
+        <div class="script-heading">
+          <h2>对局脚本 <span id="script-count" class="script-count"></span></h2>
+          <button id="script-tools" class="script-tools-button" title="脚本工具" aria-haspopup="menu" aria-expanded="false"><i data-icon="more"></i>工具</button>
+        </div>
+        <div class="script-actions">
+          <button id="script-add-speech" class="script-action script-primary" title="在所选段后写发言"><i data-icon="plus"></i>写发言</button>
+          <button id="script-add-scene" class="script-action" aria-haspopup="menu" title="在所选段后插入流程"><i data-icon="film"></i>插入流程</button>
+        </div>
+        <div class="script-axis-head">
+          <button id="script-set-scenery" class="script-scene-axis-button" title="从所选段设置场景" aria-label="从所选段设置场景"><span>场景</span><i data-icon="plus"></i></button>
+          <span>发言与流程</span>
+          <button id="script-add-audio" class="script-scene-axis-button script-audio-axis-button" aria-haspopup="menu" aria-expanded="false" title="添加或管理 BGM 和音效"><span>音轨</span><i data-icon="plus"></i></button>
+        </div>
+      </header>
+      <div id="script-list"></div>
+      <footer class="script-footer">
+        <span id="script-selection" class="script-selection">未选片段</span>
+        <div class="script-selection-tools" role="group" aria-label="所选片段操作">
+          <button id="script-move-up" class="icon-btn" aria-label="上移本段" title="上移本段" data-icon="arrow-up"></button>
+          <button id="script-move-down" class="icon-btn" aria-label="下移本段" title="下移本段" data-icon="arrow-down"></button>
+          <span class="script-tool-divider" aria-hidden="true"></span>
+          <button id="script-duplicate" class="icon-btn" aria-label="复制本段" title="复制本段 (Ctrl+D)" data-icon="copy"></button>
+          <button id="script-remove" class="icon-btn" aria-label="删除本段" title="删除本段 (Delete)" data-icon="trash"></button>
+        </div>
+      </footer>
+    </aside>
+    <aside id="left-panel" aria-label="工程资源"></aside>
+    <section id="monitor" aria-label="回放画面">
+      <header class="monitor-head"><h2><i data-icon="monitor"></i>回放预览</h2>
+        <div class="monitor-options"><span id="format"></span><button id="fullscreen" class="icon-btn" aria-label="全屏预览" title="全屏预览" data-icon="expand"></button></div>
+      </header>
+      <div id="stage">
+        <div id="canvas-frame"><canvas id="scene" aria-label="对局回放画面"></canvas><div id="selection-overlay"></div><div id="region-overlay"></div></div>
+        <button id="blank-add" class="blank-action" hidden><i data-icon="plus"></i>添加第一个图层</button>
+      </div>
+      <div class="transport">
+        <input id="preview-progress" type="range" min="0" max="1" step="0.001" value="0" aria-label="播放进度">
+        <span class="timecode" id="time-readout">00:00:00:00</span>
+        <div class="play-controls">
+          <button id="skip-back-five" class="icon-btn" type="button" title="后退 5 秒" aria-label="后退 5 秒">−5s</button>
+          <button id="play" aria-label="播放 (空格)" title="播放 / 暂停 (空格)" data-icon="play"></button>
+          <button id="skip-forward-five" class="icon-btn" type="button" title="前进 5 秒" aria-label="前进 5 秒">+5s</button>
+        </div>
+        <button id="mute" class="icon-btn" aria-label="静音预览" title="静音预览" data-icon="volume"></button>
+      </div>
+    </section>
+    <aside id="right-panel" aria-label="属性检查器"></aside>
+    <aside id="simple-panel" aria-label="对局编辑"></aside>
+  </main>
+  <section id="timeline-panel" aria-label="时间线">
+    <div id="timeline-divider" role="separator" aria-orientation="horizontal" aria-label="调整时间线高度" aria-valuemin="20" aria-valuemax="60" aria-valuenow="36" tabindex="0" title="拖动调整时间线高度，也可用上下方向键"></div>
+    <header class="timeline-head">
+      <h2><i data-icon="timeline"></i><span id="timeline-title">片段总览</span></h2><span class="timeline-stat" id="timeline-stat"></span>
+      <button id="new-clip" class="add-clip"><i data-icon="plus"></i>新增发言</button>
+      <button id="new-scene" class="add-clip" aria-haspopup="menu" title="在选中的片段后插入流程"><i data-icon="film"></i>插入流程</button>
+      <div class="timeline-tools">
+        <button id="toggle-layer-tracks" class="text-btn" aria-expanded="false" aria-controls="tracks">展开图层轨道</button>
+        <button id="previous-clip" class="icon-btn" aria-label="片段向前移动" title="片段向前移动" data-icon="arrow-left"></button>
+        <button id="next-clip" class="icon-btn" aria-label="片段向后移动" title="片段向后移动" data-icon="arrow-right"></button>
+        <button id="duplicate" class="icon-btn" aria-label="复制所选片段或图层" title="复制所选片段或图层 (Ctrl+D)" data-icon="copy"></button>
+        <button id="remove" class="icon-btn" aria-label="移除所选片段或图层" title="移除所选片段或图层 (Delete)" data-icon="trash"></button>
+        <span class="timeline-zoom">
+          <span class="top-divider"></span>
+          <button id="zoom-out" class="icon-btn" aria-label="缩小时间线" title="缩小时间线" data-icon="minus"></button>
+          <span id="zoom-value">100%</span>
+          <button id="zoom-in" class="icon-btn" aria-label="放大时间线" title="放大时间线" data-icon="plus"></button>
+        </span>
+      </div>
+    </header>
+    <div id="tracks-scroll"><div id="tracks"></div></div>
+  </section>
+  <footer id="footbar"><span id="foot-selection"></span><span class="shortcuts">右键片段、图层或素材查看操作 <kbd>Space</kbd> 播放 <kbd>←</kbd><kbd>→</kbd> 逐帧</span></footer>
+  <input type="file" id="open-project" accept=".json,.jinrou" hidden>
+  <input type="file" id="preset-source" accept=".json,.jinrou" hidden>
+  <div id="menu" role="menu" hidden></div>
+  <dialog id="studio-dialog"><form id="dialog-form" method="dialog"><header><h2 id="dialog-title"></h2><button type="button" class="icon-btn" id="close-dialog" aria-label="关闭" data-icon="x"></button></header><div id="dialog-body"></div></form></dialog>
+  <div id="toast" role="status" hidden></div>
+  <script type="module" src="/src/app.js"></script>
+  <script type="module" src="/src/window-chrome.js"></script>
+</body>
+</html>

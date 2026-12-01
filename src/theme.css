@@ -1,0 +1,214 @@
+/* ==========================================================================
+   Jinrou Replay Studio — Apple Pro Creative Studio Design System
+   macOS Sequoia / Final Cut Pro / Logic Pro inspired Dual-Theme Tokens
+   ========================================================================== */
+
+:root,
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* 4-Level Surface Depth (Stage-First Darkroom Hierarchy) */
+  --stage-well: #0b0c0f;
+  --stage-radial: radial-gradient(ellipse 80% 75% at 50% 45%, #171920 0%, #0b0c0f 80%);
+  --surface-base: #14161a;
+  --surface-panel: #1a1c21;
+  --surface-card: #21242b;
+  --surface-elevated: #292d36;
+  --surface-field: #111317;
+  --surface-hover: rgba(255, 255, 255, 0.065);
+  --surface-active: rgba(255, 255, 255, 0.115);
+
+  /* Frosted Glass Chrome & Popovers */
+  --chrome-glass: rgba(25, 27, 33, 0.80);
+  --popover-glass: rgba(30, 33, 40, 0.90);
+  --backdrop-scrim: rgba(6, 7, 10, 0.64);
+  --glass-blur: saturate(180%) blur(20px);
+
+  /* Typography Ink Hierarchy */
+  --ink: #f3f5f9;
+  --control-text: #d6dae4;
+  --muted: #9299a8;
+  --soft: #6a7180;
+
+  /* Hairlines & Specular Inner Rim */
+  --line: rgba(255, 255, 255, 0.085);
+  --line-subtle: rgba(255, 255, 255, 0.055);
+  --line-strong: rgba(255, 255, 255, 0.16);
+  --specular-top: inset 0 1px 0 rgba(255, 255, 255, 0.065);
+  --specular-btn: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+
+  /* Apple Pro Semantic Accents */
+  --accent: #0a84ff;
+  --accent-hover: #3399ff;
+  --accent-pressed: #0070e0;
+  --accent-soft: rgba(10, 132, 255, 0.16);
+  --accent-border: rgba(10, 132, 255, 0.50);
+  --accent-ring: rgba(10, 132, 255, 0.25);
+
+  --semantic-live: #30d158;
+  --semantic-live-soft: rgba(48, 209, 88, 0.15);
+  --semantic-danger: #ff453a;
+  --semantic-danger-soft: rgba(255, 69, 58, 0.15);
+  --semantic-danger-border: rgba(255, 69, 58, 0.36);
+  --semantic-scene: #64d2ff;
+  --semantic-scene-soft: rgba(100, 210, 255, 0.13);
+  --semantic-note: #ff9f0a;
+  --semantic-note-soft: rgba(255, 159, 10, 0.15);
+  --semantic-vote: #ffd60a;
+  --semantic-night: #bf5af2;
+  --semantic-reply: #5e5ce6;
+  --semantic-reply-soft: rgba(94, 92, 230, 0.18);
+  --semantic-cue: #32ade6;
+  --semantic-cue-soft: rgba(50, 173, 230, 0.16);
+  --semantic-warn: #ffb340;
+
+  /* Timeline Clip Tones (Dark Mode Luminous Frost) */
+  --tone-0: #0a84ff;
+  --tone-1: #30d158;
+  --tone-2: #ff9f0a;
+  --tone-3: #bf5af2;
+  --tone-scene: #8e96a8;
+
+  /* Checkerboard & Scrollbars */
+  --checker-a: #20232a;
+  --checker-b: #292d36;
+  --scroll-thumb: rgba(255, 255, 255, 0.18);
+  --scroll-thumb-hover: rgba(255, 255, 255, 0.30);
+
+  /* Elevation Shadows */
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.32);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.36), var(--specular-top);
+  --shadow-segment: 0 1px 3px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.10);
+  --shadow-float: 0 20px 56px rgba(0, 0, 0, 0.56), 0 0 0 1px rgba(255, 255, 255, 0.10);
+  --shadow-dialog: 0 28px 90px rgba(0, 0, 0, 0.68), 0 0 0 1px rgba(255, 255, 255, 0.11);
+  --shadow-stage: 0 20px 64px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.09);
+
+  /* Radii & Motion */
+  --radius-xs: 5px;
+  --radius-sm: 7px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 18px;
+  --radius-pill: 999px;
+  --ease-ui: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  /* Typography & Layout Metrics */
+  --label: clamp(116px, 13vw, 192px);
+  --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI Variable", "PingFang SC", "Microsoft YaHei UI", sans-serif;
+  --mono: "SFMono-Regular", ui-monospace, "Cascadia Mono", Consolas, monospace;
+
+  /* Legacy Variable Bridge (Zero-Breakage Compatibility) */
+  --bg: var(--surface-base);
+  --panel: var(--surface-panel);
+  --panel-alt: var(--surface-card);
+  --control: var(--surface-field);
+  --hover: var(--surface-hover);
+  --accent-dark: var(--accent-soft);
+  --selection: var(--accent-soft);
+
+  font: 13px/1.45 var(--font-ui);
+  color: var(--ink);
+  background: var(--surface-base);
+  scrollbar-color: var(--scroll-thumb) transparent;
+  scrollbar-width: thin;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  /* macOS Sequoia Ceramic Light (Monitor Stage stays Pro Neutral Dark) */
+  --stage-well: #191b20;
+  --stage-radial: radial-gradient(ellipse 80% 75% at 50% 45%, #252830 0%, #16181d 82%);
+  --surface-base: #eef0f4;
+  --surface-panel: #f5f6f9;
+  --surface-card: #ffffff;
+  --surface-elevated: #ffffff;
+  --surface-field: #f7f8fb;
+  --surface-hover: rgba(15, 23, 42, 0.055);
+  --surface-active: rgba(15, 23, 42, 0.095);
+
+  --chrome-glass: rgba(247, 248, 251, 0.82);
+  --popover-glass: rgba(255, 255, 255, 0.92);
+  --backdrop-scrim: rgba(15, 20, 30, 0.42);
+
+  --ink: #1b1e24;
+  --control-text: #383e4a;
+  --muted: #626977;
+  --soft: #858d9c;
+
+  --line: rgba(15, 23, 42, 0.095);
+  --line-subtle: rgba(15, 23, 42, 0.06);
+  --line-strong: rgba(15, 23, 42, 0.18);
+  --specular-top: inset 0 1px 0 rgba(255, 255, 255, 0.88);
+  --specular-btn: inset 0 1px 0 rgba(255, 255, 255, 0.30);
+
+  --accent: #0071e3;
+  --accent-hover: #0077ed;
+  --accent-pressed: #005bb8;
+  --accent-soft: rgba(0, 113, 227, 0.105);
+  --accent-border: rgba(0, 113, 227, 0.42);
+  --accent-ring: rgba(0, 113, 227, 0.18);
+
+  --semantic-live: #1b9e4b;
+  --semantic-live-soft: rgba(27, 158, 75, 0.11);
+  --semantic-danger: #d93025;
+  --semantic-danger-soft: rgba(217, 48, 37, 0.095);
+  --semantic-danger-border: rgba(217, 48, 37, 0.32);
+  --semantic-scene: #0070ad;
+  --semantic-scene-soft: rgba(0, 112, 173, 0.10);
+  --semantic-note: #b56500;
+  --semantic-note-soft: rgba(181, 101, 0, 0.11);
+  --semantic-vote: #9c6d00;
+  --semantic-night: #7c3aed;
+  --semantic-reply: #4f46e5;
+  --semantic-reply-soft: rgba(79, 70, 229, 0.105);
+  --semantic-cue: #0284c7;
+  --semantic-cue-soft: rgba(2, 132, 199, 0.105);
+  --semantic-warn: #a65c00;
+
+  --tone-0: #0071e3;
+  --tone-1: #1b9e4b;
+  --tone-2: #d97706;
+  --tone-3: #7c3aed;
+  --tone-scene: #5b6375;
+
+  --checker-a: #e5e8ee;
+  --checker-b: #f3f5f8;
+  --scroll-thumb: rgba(15, 23, 42, 0.18);
+  --scroll-thumb-hover: rgba(15, 23, 42, 0.32);
+
+  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.05), 0 0 0 1px rgba(15, 23, 42, 0.04);
+  --shadow-segment: 0 1px 3px rgba(15, 23, 42, 0.12), 0 0 0 0.5px rgba(15, 23, 42, 0.08);
+  --shadow-float: 0 16px 42px rgba(15, 23, 42, 0.16), 0 0 0 1px rgba(15, 23, 42, 0.08);
+  --shadow-dialog: 0 24px 72px rgba(15, 23, 42, 0.22), 0 0 0 1px rgba(15, 23, 42, 0.09);
+  --shadow-stage: 0 18px 50px rgba(0, 0, 0, 0.44), 0 0 0 1px rgba(255, 255, 255, 0.10);
+}
+
+/* Global Scrollbar Polish */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--scroll-thumb);
+  border-radius: var(--radius-pill);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--scroll-thumb-hover);
+}
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* Native select option readability across Dark & Light themes */
+select option,
+select optgroup {
+  background-color: var(--surface-elevated);
+  color: var(--ink);
+}

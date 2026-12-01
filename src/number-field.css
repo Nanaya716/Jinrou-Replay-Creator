@@ -1,0 +1,112 @@
+/* ==========================================================================
+   Jinrou Replay Studio — Apple Pro / Logic Pro Style Numeric Scrub Field
+   ========================================================================== */
+
+label.numeric-field {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 33px;
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--ink);
+  background: var(--surface-field);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.08);
+  cursor: ew-resize;
+  touch-action: pan-y;
+  user-select: none;
+  transition: border-color 0.14s var(--ease-ui), box-shadow 0.14s var(--ease-ui), background 0.14s var(--ease-ui);
+}
+
+.numeric-field > span {
+  flex: 0 1 auto;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 520;
+  line-height: 1.35;
+}
+
+label.numeric-field > input[type="number"] {
+  flex: 1 1 4ch;
+  width: 0;
+  min-width: 3ch;
+  height: 31px;
+  min-height: 0;
+  padding: 2px 0;
+  border: 0;
+  border-radius: 0;
+  outline: 0;
+  color: var(--ink);
+  background: transparent;
+  box-shadow: none;
+  font: 540 12px/1.4 var(--mono);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  cursor: ew-resize;
+  appearance: textfield;
+}
+
+.numeric-field > input::-webkit-inner-spin-button,
+.numeric-field > input::-webkit-outer-spin-button {
+  appearance: none;
+}
+
+.numeric-field > input:focus {
+  user-select: text;
+  box-shadow: none;
+}
+
+label.numeric-field > input:focus {
+  cursor: text;
+}
+
+label.numeric-field:hover {
+  border-color: var(--line-strong);
+}
+
+label.numeric-field:focus-within,
+label.numeric-field.scrubbing {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+label.numeric-field.scrubbing {
+  background: var(--accent-soft);
+}
+
+.numeric-field.scrubbing > span,
+.numeric-field.scrubbing > input {
+  color: var(--accent);
+}
+
+.p-grid-2 > .numeric-field,
+.p-grid-3 > .numeric-field {
+  margin-bottom: 8px;
+}
+
+.portrait-editor-controls .numeric-field {
+  flex: 1 1 124px;
+}
+
+.prep-coordinates .numeric-field {
+  margin: 4px 0;
+}
+
+.note-format-bar .numeric-field {
+  width: 86px;
+  min-height: 28px;
+  border-radius: var(--radius-xs);
+}
+
+.note-format-bar .numeric-field > input[type="number"] {
+  height: 26px;
+}
+
+.numeric-field:has(> input:disabled) {
+  opacity: 0.48;
+  cursor: default;
+}

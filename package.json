@@ -1,0 +1,18 @@
+{
+  "name": "jinrou-replay-studio",
+  "version": "0.1.0",
+  "private": true,
+  "description": "日式人狼 Replay 桌面制作器（支持 PSD 导入、立绘差分、动态笔记与 MP4、AVI、Premiere 分层导出）",
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "ai": "node automation/cli.mjs",
+    "mcp": "node automation/mcp.mjs",
+    "build:host": "pwsh -NoProfile -ExecutionPolicy Bypass -File desktop/build.ps1",
+    "package": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/package-standalone.ps1",
+    "package:sync": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/package-standalone.ps1 -KeepExistingHost"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

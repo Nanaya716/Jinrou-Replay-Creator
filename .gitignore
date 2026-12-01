@@ -1,0 +1,39 @@
+# 本地运行时与构建产物
+runtime/
+.build/
+dist/
+人狼 Replay Studio.exe
+*.exe
+
+# 桌面端运行缓存与诊断数据
+.desktop-data/
+
+# 旧版软件可能在仓库根目录留下素材。公开源码只携带品牌图标。
+/assets/*
+!/assets/brand/
+/gnosia村素材/
+
+# 用户工程、成片和编辑器保存中的临时文件
+replays/
+工程/
+导出/
+*.jinrou.json
+*.json.ai.lock
+.*.ai.tmp
+
+# 临时、QA 与工具目录
+.qa-*/
+.tmp/
+.tools/
+.font-download/
+
+# Node / Python / 系统与编辑器缓存
+node_modules/
+__pycache__/
+*.py[cod]
+*.log
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

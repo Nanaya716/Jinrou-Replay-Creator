@@ -1,0 +1,107 @@
+/* ==========================================================================
+   Jinrou Replay Studio — Avatar Framing Modal
+   ========================================================================== */
+
+.avatar-editor {
+  width: min(460px, calc(100vw - 32px));
+  padding: 22px 24px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  color: var(--ink);
+  background: var(--popover-glass);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  box-shadow: var(--shadow-dialog);
+}
+
+.avatar-editor::backdrop {
+  background: var(--backdrop-scrim);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.avatar-editor h2 {
+  margin: 0 0 8px;
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+}
+
+.avatar-editor-help,
+.avatar-editor-status {
+  margin: 8px 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+.avatar-editor-preview {
+  display: block;
+  width: 240px;
+  height: 240px;
+  max-width: 100%;
+  margin: 16px auto;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: #b6b2a4;
+  box-shadow: var(--shadow-stage);
+  touch-action: none;
+  cursor: move;
+}
+
+.avatar-editor-zoom {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-card);
+  border: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--control-text);
+}
+
+.avatar-editor-zoom input {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--accent);
+}
+
+.avatar-editor-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.avatar-editor-actions button {
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--surface-card);
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 540;
+  transition: background 0.14s var(--ease-ui), border-color 0.14s var(--ease-ui);
+}
+
+.avatar-editor-actions button:hover:not(:disabled) {
+  background: var(--surface-elevated);
+  border-color: var(--line-strong);
+}
+
+.avatar-editor-actions .dialog-primary {
+  background: linear-gradient(180deg, var(--accent-hover), var(--accent));
+  border-color: transparent;
+  color: #ffffff;
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25), var(--specular-btn);
+}
+
+.avatar-editor-actions .dialog-primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+  filter: brightness(1.04);
+}
