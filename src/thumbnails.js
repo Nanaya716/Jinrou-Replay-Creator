@@ -1,5 +1,5 @@
 import { sceneArtField, scenePortraitAt } from './model.js';
-import { assetURL } from './render.js';
+import { assetURL } from './media/source.js';
 import { rosterAssetId } from './roster.js';
 import { sceneryAssetId } from './scenery.js';
 import { resolveReplayNightLayer } from './night.js';

@@ -1,6 +1,6 @@
 import { audioSelectionLength, nightAudioRange } from './audio.js';
 import { duration, MAX_SECONDS, nextDayStart, nightIntervals, timeline } from './model.js';
-import { audioSpans } from './render.js';
+import { audioSpans } from './media/audio-spans.js';
 import { audioRangeLabel, scriptAudioTrack } from './script-audio.js';
 import { createDragSession, dragThreshold } from './vendor/ui-sdk/drag-and-drop/pointer.js';
 

@@ -4,21 +4,6 @@ const SPACE_SAFE_NON_TEXT_TYPES = new Set(['range', 'color']);
 const KEYBOARD_INTERACTIVE_SELECTOR = 'button,a,summary,[role="option"],[role="tab"],[role="menuitem"]';
 const FIELD_SELECTOR = 'input,textarea,select,[contenteditable="true"],[contenteditable=""]';
 
-export const COALESCABLE_LABELS = new Set([
-  '编辑发言',
-  '更新笔记',
-  '编辑回复引用',
-  '修改姓名',
-  '修改公布内容',
-  '修改夜晚开场',
-  '修改夜晚公布',
-  '修改右方报告',
-  '修改标题',
-  '修改正文',
-  '修改开场文字',
-  '编辑文字',
-]);
-
 export function inputKind(element) {
   if (!element) return 'none';
   const tag = String(element.tagName || '').toUpperCase();
@@ -110,12 +95,4 @@ export function classifyShortcut(event, { preparing = false, menuOpen = false, l
   if (!mod && !shift && key === 'home') return { action: 'seek-start' };
   if (!mod && !shift && key === 'end') return { action: 'seek-end' };
   return null;
-}
-
-export function shouldCoalesceHistory(previous, next, windowMs = 800) {
-  if (!previous || !next) return false;
-  if (!COALESCABLE_LABELS.has(next.label)) return false;
-  if (previous.label !== next.label) return false;
-  if (previous.selectionKey !== next.selectionKey) return false;
-  return next.at - previous.at <= windowMs;
 }

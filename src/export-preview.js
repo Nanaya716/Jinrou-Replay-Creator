@@ -1,12 +1,16 @@
 import { formatAudioTime } from './audio.js';
-import { audioSpans, createAudioPlayer, createRenderer } from './render.js';
+import { uiMessages } from './i18n.js';
+import { audioSpans } from './media/audio-spans.js';
+import { createAudioPlayer } from './media/audio-player.js';
+import { createRenderer } from './render.js';
 
 export function mountExportPreview(body, { project, startFrame, endFrame }, { elements, action, back }) {
+  const messages = uiMessages().export;
   const root = elements('div', 'export-preview'), canvas = elements('canvas');
   const duration = (endFrame - startFrame) / project.fps, start = startFrame / project.fps;
   canvas.width = project.width; canvas.height = project.height;
   const seek = Object.assign(elements('input'), { type: 'range', min: '0', max: String(duration), step: 'any', value: '0' });
-  seek.setAttribute('aria-label', '导出预览进度');
+  seek.setAttribute('aria-label', messages.previewProgress);
   const status = elements('span'), renderer = createRenderer(canvas), audio = createAudioPlayer();
   const hasSound = audioSpans(project).length > 0;
   let time = 0, playing = false, animation, epoch = 0;
@@ -15,7 +19,7 @@ export function mountExportPreview(body, { project, startFrame, endFrame }, { el
     cancelAnimationFrame(animation);
     playing = false;
     if (hasSound) audio.sync(project, start + time, false);
-    button.textContent = '播放';
+    button.textContent = messages.play;
   }
   function report(error) {
     if (!root.isConnected) return;
@@ -28,10 +32,10 @@ export function mountExportPreview(body, { project, startFrame, endFrame }, { el
     if (hasSound) audio.sync(project, at, playing);
     void renderer.draw(project, at, playing).catch(report);
   }
-  const button = action('播放', true, async () => {
+  const button = action(messages.play, true, async () => {
     if (playing) { pause(); return; }
     if (time >= duration) time = 0;
-    playing = true; button.textContent = '暂停';
+    playing = true; button.textContent = messages.pause;
     const id = ++epoch;
     try { if (hasSound) await audio.prepare(project); }
     catch (error) { if (id === epoch) report(error); return; }
@@ -49,7 +53,7 @@ export function mountExportPreview(body, { project, startFrame, endFrame }, { el
   });
   seek.oninput = () => { pause(); time = seek.valueAsNumber; paint(); };
   const actions = elements('div', 'export-preview-actions');
-  actions.append(button, seek, status, action('返回导出', false, back));
+  actions.append(button, seek, status, action(messages.back, false, back));
   root.append(canvas, actions); body.append(root);
   const dialog = root.closest('dialog');
   function dispose() {

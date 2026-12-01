@@ -1,33 +1,35 @@
 import { copyProject, makeClip, makeLayer, validateProject, validateScenePresets, timeline, duration, frameAt, cueOffset, uid, insertScene, SCENE_TYPES, isSceneClip, isLockedStage, sceneArtField, sceneCopyField, scenePreviewTime, pruneOrganization } from './model.js';
 import { revealEntryIndex } from './reveal.js';
-import { uiMessages } from './i18n.js';
-import { CHANNEL_NAMES, sceneryAt, sceneryAssetId, backdropCandidates, availableNightImage } from './scenery.js';
+import { action, elements } from './studio/dom.js';
+import { createProjectFiles, readSelectedProject } from './studio/project-files.js';
+import { createExportDialog } from './studio/export-dialog.js';
+import { sceneryAssetId, availableNightImage } from './scenery.js';
+import { mountSceneryDialog } from './studio/scenery-dialog.js';
+import { bindStudioKeyboard } from './studio/keyboard.js';
 import { createVillageProject, isVillageProject, setVillageNoteWidth } from './village-kit.js';
 import { newReplayFrom } from './new-replay.js';
 import { createPreparation } from './preparation.js';
-import { createRenderer, createAudioPlayer, layerGeometry, audioSpans } from './render.js';
-import { exportPremiere, PREMIERE_LIMITS } from './export.js';
-import { exportAvi, AVI_LIMITS } from './avi.js';
-import { canSaveMp4, exportMp4, mp4VideoSettings, MP4_QUALITIES, MP4_RESOLUTIONS } from './mp4.js';
-import { planExport } from './export-range.js';
-import { mountExportPreview } from './export-preview.js';
-import { formatAudioTime } from './audio.js';
+import { createRenderer } from './render.js';
+import { createAudioPlayer } from './media/audio-player.js';
+import { layerGeometry } from './rendering/frame-layers.js';
+import { audioSpans } from './media/audio-spans.js';
 import { createPanels } from './panels.js';
 import { createTracks } from './tracks.js';
 import { createSimple } from './simple.js';
 import { createScriptAudio } from './script-audio.js';
 import { openDraft } from './draft.js';
 import { importPresets } from './reuse.js';
-import { rosterDefinition, rosterState, rosterAssetId, isRosterCount } from './roster.js';
+import { rosterDefinition, isRosterCount } from './roster.js';
 import { noteDefinition } from './notes.js';
-import { checkFontFile, readFont, checkProjectFileSize, checkMediaFiles, readMediaFile, offloadInlineAssets, collectWorkspaceAssets } from './local-files.js';
+import { readFont, offloadInlineAssets, collectWorkspaceAssets } from './local-files.js';
 import { icon } from './icons.js';
 import { setLayerProperty } from './font-controls.js';
 import { cancelNumberScrub } from './number-field.js';
 import { createMenu, textContextTarget, contextIds } from './context-menu.js';
 import { layerThumbnailAssetId, updateAssetThumbnail } from './thumbnails.js';
 import { geometryEdits, resizeGeometry, setLayerGeometry } from './layout.js';
-import { classifyShortcut, shouldCoalesceHistory, inputKind, isDirtyInput } from './shortcuts.js';
+import { EditHistory } from './studio/history.js';
+import { historyLabel, uiMessages } from './i18n.js';
 
 const $ = id => document.getElementById(id);
 const themeStorageKey = 'jinrou.replay.theme.v1';
@@ -58,12 +60,6 @@ if ($('theme-toggle')) {
   };
 }
 const clamp = (value, min, max) => Math.max(min, Math.min(value, max));
-const elements = (tag, className, value) => {
-  const el = document.createElement(tag);
-  if (className) el.className = className;
-  if (value !== undefined) el.textContent = value;
-  return el;
-};
 const canvas = $('scene');
 const defaultPresetsKey = 'jinrou.replay.scene-presets.v1';
 function readDefaultPresets() {
@@ -101,17 +97,20 @@ let fullCaptionId = '', playFromId = project.clips[0]?.id || '';
 let selection = project.clips.length ? { type:'clip', ids:[project.clips[0].id] } : {type:'layer', ids:[]};
 let draftEpoch = 0, persisted = 0, writing = false, draftTimer;
 let playing = false, playbackEpoch = 0, animation = 0, muted = false;
-let toastTimer, warmUpTimer, exportTask, liveProject, numericPreview, lastRenderError = '';
-let undoStack = [], redoStack = [];
-let lastCommitMeta = null;
-let lastInputWasKeyboard = false;
-let pointerDraggingRange = null;
+let toastTimer, warmUpTimer, liveProject, numericPreview, lastRenderError = '';
+const editHistory = new EditHistory();
 let projectSession = 0;
-let fileSavedRevision = draft?.project ? -1 : 0, revision = 0;
-let projectFile = null, savingFile = false;
-const desktopFiles = window.replayDesktop && typeof window.showSaveFilePicker === 'function' && typeof window.showOpenFilePicker === 'function';
-const projectFileTypes = [{ description: 'Replay 工程', accept: { 'application/json': ['.json'] } }];
+let revision = 0;
 const dialog = $('studio-dialog');
+const projectFiles = createProjectFiles({
+  input: $('open-project'),
+  getState: () => ({ project, session: projectSession, revision }),
+  activate: activateProject,
+  restoredDraft: Boolean(draft?.project),
+  showDialog,
+  notify,
+});
+const exportDialog = createExportDialog(showDialog, notify);
 let panels, tracks, simple, preparation;
 
 let thumbnailFrame;
@@ -146,7 +145,7 @@ function scheduleDraft() {
   if (draft) draftTimer = setTimeout(persist, 300);
 }
 window.addEventListener('beforeunload', event => {
-  if ((persisted !== draftEpoch && fileSavedRevision !== revision) || exportTask || savingFile) {
+  if ((persisted !== draftEpoch && projectFiles.dirty) || exportDialog.busy || projectFiles.saving) {
     event.preventDefault(); event.returnValue = '';
   }
 });
@@ -363,10 +362,13 @@ function render() {
   document.title = project.title + ' · Replay Studio';
   $('format').textContent = project.width+' × '+project.height+'   /   '+project.fps+' FPS';
   $('blank-add').hidden = !layoutMode || project.layers.length > 0;
-  $('undo').disabled = !undoStack.length;
-  $('redo').disabled = !redoStack.length;
-  $('undo').title = undoStack.length && undoStack.at(-1).label ? `撤销：${undoStack.at(-1).label} (Ctrl+Z)` : '撤销 (Ctrl+Z)';
-  $('redo').title = redoStack.length && redoStack.at(-1).label ? `重做：${redoStack.at(-1).label} (Ctrl+Shift+Z)` : '重做 (Ctrl+Shift+Z)';
+  const undo = editHistory.peek('undo');
+  const redo = editHistory.peek('redo');
+  const messages = uiMessages().history;
+  $('undo').disabled = !undo;
+  $('redo').disabled = !redo;
+  $('undo').title = messages.undoTitle(historyLabel(undo?.action, messages));
+  $('redo').title = messages.redoTitle(historyLabel(redo?.action, messages));
   $('export').disabled = duration(project) <= 0;
   $('remove').disabled = $('duplicate').disabled = !selection.ids.length;
   const clipIndex = selection.type === 'clip' ? project.clips.findIndex(c => c.id === selection.ids[0]) : -1;
@@ -398,22 +400,17 @@ function render() {
   fitCanvas();
   paint();
 }
-function historyPoint(label = '') { return {project,selection,time,fullCaptionId,playFromId,layoutMode,preparing,label}; }
-function commit(label, mutate) {
+function historyPoint() {
+  return { project, selection, time, fullCaptionId, playFromId, layoutMode, preparing };
+}
+function commit(action, mutate) {
   pause();
   liveProject = null;
   const next = copyProject(project);
   try { mutate(next); pruneOrganization(next); validateProject(next); }
   catch (error) { notify(error.message); render(); return false; }
-  const now = Date.now();
   const selectionKey = `${selection.type}:${selection.ids.join(',')}`;
-  const meta = { label, selectionKey, at: now };
-  if (!undoStack.length || !shouldCoalesceHistory(lastCommitMeta, meta)) {
-    undoStack.push(historyPoint(label));
-    if (undoStack.length > 120) undoStack.shift();
-  }
-  lastCommitMeta = meta;
-  redoStack = [];
+  editHistory.record(historyPoint(), action, selectionKey);
   if (next.assets.length > project.assets.length) {
     const existing = new Set(project.assets.map(asset => asset.src));
     const additions = next.assets.filter(asset => !existing.has(asset.src) && !asset.src.startsWith('assets/imported/'));
@@ -442,8 +439,7 @@ async function optimizeInlineAssets(thresholdTotal = 8 * 1024 * 1024) {
       target.assets = target.assets.map(asset => replacements.has(asset.src) ? { ...asset, src: replacements.get(asset.src) } : asset);
     };
     rewrite(project);
-    for (const point of undoStack) rewrite(point.project);
-    for (const point of redoStack) rewrite(point.project);
+    editHistory.updateProjects(rewrite);
     if (liveProject) rewrite(liveProject);
     scheduleDraft();
     render();
@@ -453,22 +449,20 @@ async function optimizeInlineAssets(thresholdTotal = 8 * 1024 * 1024) {
     offloadingAssets = false;
   }
 }
-function restore(from,to) {
-  if (!from.length) return;
+function restore(direction) {
+  if (!editHistory.peek(direction)) return;
   pause();
   liveProject = null;
-  lastCommitMeta = null;
   const active = document.activeElement;
   if (active?.dataset) { delete active.dataset.dirty; delete active.dataset.pDirty; }
-  const point = from.pop();
-  const label = point.label || '';
-  to.push(historyPoint(label));
+  const point = editHistory.step(direction, historyPoint());
   ({ project,selection,time,fullCaptionId,playFromId,layoutMode,preparing = false } = point);
   revision++;
   scheduleDraft();
   render();
-  const verb = from === undoStack ? '已撤销' : '已重做';
-  notify(label ? `${verb}：${label}` : verb);
+  const messages = uiMessages().history;
+  const label = historyLabel(point.action, messages);
+  notify(direction === 'undo' ? messages.undone(label) : messages.redone(label));
 }
 async function importFont(file, layerId) {
   const session = projectSession;
@@ -484,30 +478,79 @@ async function importFont(file, layerId) {
     })) notify('已应用字体，将随工程保存。');
   } catch (error) { if (session === projectSession) notify('导入字体失败。' + error.message); }
 }
-const ctx = { left:$('left-panel'),right:$('right-panel'),isLayout:()=>layoutMode,getProject:()=>project,getSession:()=>projectSession,getSelection:()=>selection,getTime:()=>time,select,commit,seek,previewClip,previewNumeric,clearNumericPreview,editSegment:layer=>setEditor('speech',layer),notify,icon,pause,importFont };
+const ctx = {
+  left: $('left-panel'),
+  right: $('right-panel'),
+  isLayout: () => layoutMode,
+  getProject: () => project,
+  getSession: () => projectSession,
+  getSelection: () => selection,
+  getTime: () => time,
+  editSegment: layer => setEditor('speech', layer),
+  select, commit, seek, previewClip, previewNumeric, clearNumericPreview, notify, icon, pause, importFont,
+};
 const scriptAudio = createScriptAudio(ctx, { showDialog, closeDialog, elements, action });
 panels = createPanels({ ...ctx, editAudio: scriptAudio.open });
 tracks = createTracks(ctx);
-simple = createSimple({ ...ctx,root:$('simple-panel'),scriptList:$('script-list'),addClip,duplicate,remove:removeSelected,reorderClip,readDefaultPresets,writeDefaultPresets,editScenery,addNightDiscussion,play,isPlaying:()=>playing,
+simple = createSimple({
+  ...ctx,
+  root: $('simple-panel'),
+  scriptList: $('script-list'),
+  addClip, duplicate, reorderClip, readDefaultPresets, writeDefaultPresets, editScenery, addNightDiscussion, play,
+  remove: removeSelected,
+  isPlaying: () => playing,
   editAudio: scriptAudio.open,
-  textFamily: (p, layer) => renderer.textFamily(p, layer),
+  textFamily: (project, layer) => renderer.textFamily(project, layer),
   openPreparation: (step = 'people') => openPreparation(step),
-  previewVillageNoteWidth: width => { pause(); liveProject = copyProject(project); setVillageNoteWidth(liveProject, width); paint(); },
-  clearLayoutPreview: () => { liveProject = null; paint(); },
-  addSceneAsset:(id, clipId)=>panels.addAsset(id, undefined, undefined, clipId),
-  openCharacters:id=>panels.openCharacters(id), openReuse:()=>$('preset-source').click(), importFiles:files=>panels.importFiles(files) });
-preparation = createPreparation({ ...ctx, root:$('preparation-panel'), nav:$('preparation-nav'), openProject:openProjectFile,
-  openLogImport:() => { pause(); setEditor('speech'); simple.openScriptImport(); },
-  start:() => {
+  previewVillageNoteWidth(width) {
+    pause();
+    liveProject = copyProject(project);
+    setVillageNoteWidth(liveProject, width);
+    paint();
+  },
+  clearLayoutPreview() {
+    liveProject = null;
+    paint();
+  },
+  addSceneAsset: (id, clipId) => panels.addAsset(id, undefined, undefined, clipId),
+  openCharacters: id => panels.openCharacters(id),
+  openReuse: () => $('preset-source').click(),
+  importFiles: files => panels.importFiles(files),
+});
+preparation = createPreparation({
+  ...ctx,
+  root: $('preparation-panel'),
+  nav: $('preparation-nav'),
+  overlay: $('region-overlay'),
+  openProject: projectFiles.open,
+  openLogImport() {
+    pause();
+    setEditor('speech');
+    simple.openScriptImport();
+  },
+  start() {
     if (!project.clips.length && !commit('开始编写', p => { p.clips.push(makeClip(p.characters[0]?.id || '', '')); })) return;
     setEditor('speech');
     $('simple-panel').querySelector('[data-simple-field="speech-text"]')?.focus({ preventScroll: true });
-  }, preview:() => render(), overlay:$('region-overlay'), previewBox:apply => {
+  },
+  preview: render,
+  previewBox(apply) {
     if (!preparing || !liveProject) return;
-    try { apply(liveProject); paint(); } catch { /* Invalid drags are reported on commit. */ }
-  } });
+    try {
+      apply(liveProject);
+      paint();
+    } catch { /* Invalid drags are reported on commit. */ }
+  },
+});
 
-function openPreparation(step) { pause(); preparing = true; layoutMode = false; liveProject = null; if (step) preparation.setStep(step); render(); }
+function openPreparation(step) {
+  pause();
+  preparing = true;
+  layoutMode = false;
+  liveProject = null;
+  if (step) preparation.setStep(step);
+  render();
+}
 
 function setEditor(tab, textLayer) {
   pause();
@@ -661,13 +704,9 @@ function showDialog(title) {
   dialog.showModal();
   return $('dialog-body');
 }
-function action(label,primary,fn) {
-  const btn = elements('button',primary?'dialog-primary':'dialog-secondary',label);
-  btn.type = 'button'; btn.onclick = fn; return btn;
-}
 function closeDialog() {
-  if (exportTask) { exportTask.abort(); return; }
-  dialog.close();
+  if (exportDialog.busy) exportDialog.cancel();
+  else dialog.close();
 }
 function addNightDiscussion(afterId = selection.type === 'clip' ? selection.ids[0] : frameAt(project, displayTime()).clip?.id) {
   editScenery(afterId, { discussion: true });
@@ -677,121 +716,39 @@ async function editScenery(id, { discussion = false } = {}) {
   const nightImage = discussion ? await availableNightImage() : '';
   if (session !== projectSession) return;
   const index = project.clips.findIndex(clip => clip.id === id);
-  if (index < 0 && !discussion) { notify('先写一句发言或插入一段流程。'); return; }
-  if (!discussion && isLockedStage(project.clips[index])) { notify('标准流程使用固定黑底。请在普通发言设置讨论场景，或选择「夜间讨论…」。'); return; }
-  if (index >= 0) { select('clip', [id]); previewClip(id); }
-  const pendingAssets = new Map();
-  let reading = false;
-  const clip = project.clips[index], current = sceneryAt(project, id);
-  const body = showDialog(discussion ? '开始夜间讨论' : '从第 ' + (index + 1) + ' 段设置场景');
-  const fields = elements('div', 'scenery-fields');
-  const field = (title, input) => {
-    const label = elements('label');
-    label.append(elements('span', '', title), input); fields.append(label);
-    return label;
-  };
-  const name = elements('input'); name.maxLength = 120; name.required = true;
-  name.value = discussion ? '夜间讨论' : clip.scenery?.name || ''; name.placeholder = '例如：观景室';
-  field('场景名', name);
-  let channel;
-  if (project.layers.some(layer => layer.channelArt)) {
-    channel = elements('select', 's-input');
-    channel.add(new Option('按场景名自动', ''));
-    for (const [value, label] of Object.entries(CHANNEL_NAMES)) channel.add(new Option(label, value));
-    channel.value = discussion ? '' : clip.scenery?.channel || '';
-    field('频道外观', channel);
+  if (!discussion && index < 0) {
+    notify('先写一句发言或插入一段流程。');
+    return;
   }
-  const picture = elements('select', 's-input');
-  picture.add(new Option(discussion ? '保持当前讨论背景' : '使用布景原图', ''));
-  if (nightImage) picture.add(new Option('内置神社夜景', '__builtin_night__'));
-  for (const asset of project.assets) if (asset.type === 'image') picture.add(new Option(asset.name, asset.id));
-  picture.value = discussion ? (nightImage ? '__builtin_night__' : '') : current?.assetId || '';
-  field('背景图片', picture);
-  const candidates = backdropCandidates(project);
-  const existing = project.layers.find(layer => layer.sceneryBase);
-  const inheritedBackground = discussion && existing ? sceneryAssetId(project, existing, id) : '';
-  const base = elements('select', 's-input');
-  base.add(new Option('新建全画面底图', ''));
-  for (const layer of candidates) base.add(new Option(layer.name, layer.id));
-  base.value = candidates.find(layer => /背景|底图|底板|backdrop|background/i.test(layer.name))?.id || '';
-  const baseField = field('将哪张图用作背景', base);
-  const updateFields = () => { baseField.hidden = !!existing || !picture.value || !candidates.length; };
-  updateFields(); picture.onchange = updateFields;
-  const file = elements('input'); file.type = 'file'; file.accept = 'image/*'; file.hidden = true;
-  const upload = action('从电脑选图…', false, () => file.click());
-  file.onchange = async () => {
-    if (!file.files.length) return;
-    reading = true; save.disabled = true;
-    try {
-      checkMediaFiles(project, [file.files[0]]);
-      const asset = await readMediaFile(file.files[0], 'image');
-      if (session !== projectSession || !dialog.open || !fields.isConnected) return;
-      pendingAssets.set(asset.id, asset);
-      picture.add(new Option(asset.name, asset.id)); picture.value = asset.id; updateFields();
-    } catch (error) { if (session === projectSession && dialog.open) notify(error.message); }
-    finally { reading = false; save.disabled = false; file.value = ''; }
-  };
-  const bar = elements('div', 'dialog-actions');
-  if (!discussion && clip.scenery) bar.append(action('移除场景起点', false, () => {
-    if (commit('移除场景起点', p => { delete p.clips.find(c => c.id === id).scenery; })) closeDialog();
-  }));
-  const save = action(discussion ? '开始夜间讨论' : '应用', true, async () => {
-    if (reading || session !== projectSession) return;
-    if (!name.value.trim()) { name.value = ''; name.reportValidity(); return; }
-    save.disabled = true; reading = true;
-    try {
-      let asset = pendingAssets.get(picture.value);
-      if (picture.value === '__builtin_night__') {
-        const response = await fetch('/' + nightImage);
-        if (!response.ok) throw new Error('内置神社夜景读取失败，请选择本地图片。');
-        const file = new File([await response.blob()], '神社夜景.png', { type: 'image/png' });
-        checkMediaFiles(project, [file]);
-        asset = await readMediaFile(file, 'image');
-      }
-      if (session !== projectSession || !dialog.open || !fields.isConnected) return;
-      let createdId;
-      if (commit(discussion ? '开始夜间讨论' : '设置场景起点', p => {
-        const marker = { name: name.value.trim() };
-        if (channel?.value) marker.channel = channel.value;
-        if (asset) {
-          const existing = p.assets.find(item => item.type === 'image' && item.src === asset.src);
-          if (!existing) p.assets.push(asset);
-          marker.assetId = existing?.id || asset.id;
-        } else if (picture.value) marker.assetId = picture.value;
-        else if (inheritedBackground) marker.assetId = inheritedBackground;
-        if (marker.assetId && !p.layers.some(layer => layer.sceneryBase)) {
-          let layer = p.layers.find(item => item.id === base.value);
-          if (!layer) {
-            layer = Object.assign(makeLayer('image', '场景背景'), { x: 0, y: 0, w: p.width, h: p.height });
-            p.layers.unshift(layer);
-          }
-          layer.sceneryBase = true;
-        }
-        if (discussion) {
-          const previous = p.clips.find(item => item.id === id), created = makeClip(previous?.characterId || p.characters[0]?.id || '', '');
-          if (!p.clips.some(item => !isSceneClip(item)) && !p.layers.some(layer => ['portrait', 'name', 'subtitle'].includes(layer.type))) p.layers.push(makeLayer('portrait', '', p), makeLayer('name'), makeLayer('subtitle'));
-          created.scenery = marker; createdId = created.id;
-          const after = p.clips.findIndex(item => item.id === id);
-          p.clips.splice(after < 0 ? p.clips.length : after + 1, 0, created);
-        } else p.clips.find(c => c.id === id).scenery = marker;
-      })) {
-        closeDialog();
-        if (createdId) {
-          select('clip', [createdId]); previewClip(createdId); setEditor('speech');
-          $('simple-panel').querySelector('[data-simple-field="speech-text"]')?.focus();
-          notify('已进入夜间讨论。在「笔记」从本段更新记录。');
-        }
-      }
-    } catch (error) { if (session === projectSession && dialog.open) notify(error.message); }
-    finally { save.disabled = false; reading = false; }
+  if (!discussion && isLockedStage(project.clips[index])) {
+    notify('标准流程使用固定黑底。请在普通发言设置讨论场景，或选择「夜间讨论…」。');
+    return;
+  }
+  if (index >= 0) {
+    select('clip', [id]);
+    previewClip(id);
+  }
+  const body = showDialog(discussion ? '开始夜间讨论' : '从第 ' + (index + 1) + ' 段设置场景');
+  mountSceneryDialog(body, project, { clipId: id, discussion, nightImage }, {
+    isCurrent: () => projectSession === session,
+    commit,
+    notify,
+    onCreated(clipId) {
+      select('clip', [clipId]);
+      previewClip(clipId);
+      setEditor('speech');
+      $('simple-panel').querySelector('[data-simple-field="speech-text"]')?.focus();
+      notify('已进入夜间讨论。在「笔记」从本段更新记录。');
+    },
   });
-  bar.append(action('取消', false, closeDialog), save);
-  name.onkeydown = event => { if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); save.click(); } };
-  body.append(fields, file, upload, elements('p', '', discussion ? '新增普通发言并切换讨论场景；在「笔记」从该段更新记录。取消不会添加片段或素材。' : '背景持续到下一次换景。独立演出播放自己的画面。'), bar);
-  name.focus(); name.select();
 }
 $('close-dialog').onclick = closeDialog;
-dialog.addEventListener('cancel',e => { if (exportTask) { e.preventDefault(); exportTask.abort(); } });
+dialog.addEventListener('cancel', event => {
+  if (exportDialog.busy) {
+    event.preventDefault();
+    exportDialog.cancel();
+  }
+});
 function rename() {
   const body = showDialog('工程名称');
   const input = elements('input'); input.maxLength = 200; input.value = project.title; input.setAttribute('aria-label','工程名称');
@@ -804,115 +761,35 @@ function rename() {
   input.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); submit(); } };
   input.focus(); input.select();
 }
-function showMissingAssets(missing, messages) {
-  const report = elements('dialog', 'prep-psd');
-  const heading = elements('h2', '', messages.missingTitle);
-  const list = elements('textarea', 'prep-input');
-  list.readOnly = true;
-  list.rows = Math.min(12, missing.length + 1);
-  list.setAttribute('aria-label', messages.missingPaths);
-  list.value = missing.join('\n');
-  report.setAttribute('aria-label', heading.textContent);
-  report.append(heading, elements('p', '', messages.restoreFiles),
-    list, action(messages.close, true, () => report.close()));
-  report.addEventListener('close', () => report.remove(), { once: true });
-  document.body.append(report);
-  report.showModal();
+function activateProject(next, { time: nextTime = 0, view = 'edit' } = {}) {
+  pause();
+  audio.dispose().catch(() => {});
+  audio = createAudioPlayer();
+  renderer.dispose();
+  renderer = createRenderer(canvas);
+
+  projectSession++;
+  revision++;
+  project = next;
+  const firstClip = next.clips[0];
+  selection = firstClip ? { type: 'clip', ids: [firstClip.id] } : { type: 'layer', ids: [] };
+  time = nextTime;
+  playFromId = firstClip?.id || '';
+  fullCaptionId = '';
+  editHistory.clear();
+  lastRenderError = '';
+
+  simple.reset();
+  preparation.reset();
+  setLayout(view === 'layout');
+  if (!firstClip || view === 'prepare') preparing = true;
+  if (view === 'edit' && firstClip) setEditor('speech');
+  tracks.resetZoom();
+  scheduleDraft();
+  render();
+  scheduleWarmUp(8, 0, 0);
+  void optimizeInlineAssets();
 }
-async function saveFile(asCopy = false) {
-  if (savingFile) return false;
-  savingFile = true;
-  const session = projectSession, saved = revision;
-  const messages = uiMessages().saveProject;
-  try {
-    const snapshot = project;
-    const blob = new Blob([JSON.stringify(snapshot)],{type:'application/json'});
-    checkProjectFileSize(blob);
-    const name = (project.title.replace(/[<>:"/\\|?*\x00-\x1F]/g,'_') || '工程') + '.jinrou.json';
-    const file = desktopFiles && ((!asCopy && projectFile) || await window.showSaveFilePicker({ suggestedName: name, types: projectFileTypes }));
-    if (session !== projectSession) return false;
-    const missing = await collectWorkspaceAssets([...snapshot.assets, ...(snapshot.fonts || [])], { includePresetFonts: true });
-    if (session !== projectSession) return false;
-    if (file) {
-      const stream = await file.createWritable();
-      try { await stream.write(blob); await stream.close(); }
-      catch (error) { await stream.abort().catch(()=>{}); throw error; }
-      if (session !== projectSession) return false;
-      projectFile = file;
-      notify(messages.saved(file.name));
-    } else {
-      const url = URL.createObjectURL(blob);
-      const link = elements('a'); link.href=url; link.download=name;
-      link.click(); setTimeout(()=>URL.revokeObjectURL(url),60000);
-      notify(messages.downloaded);
-    }
-    fileSavedRevision = saved;
-    if (missing.length) showMissingAssets(missing, messages);
-    return saved === revision;
-  } catch (error) {
-    if (error.name !== 'AbortError') notify(messages.failed(error.message));
-    return false;
-  } finally { savingFile = false; }
-}
-function replaceProject(next, {time: nextTime = 0, view = 'edit', file = null} = {}) {
-  const apply = () => {
-    pause(); audio.dispose().catch(()=>{}); audio=createAudioPlayer();
-    renderer.dispose(); renderer=createRenderer(canvas);
-    projectSession++;
-    project=next; selection=next.clips.length?{type:'clip',ids:[next.clips[0].id]}:{type:'layer',ids:[]};
-    time=nextTime; fullCaptionId=''; playFromId=next.clips[0]?.id || '';
-    undoStack=[]; redoStack=[]; lastCommitMeta=null; revision++; lastRenderError='';
-    projectFile = file;
-    if (file) fileSavedRevision = revision;
-    simple.reset(); preparation.reset();
-    setLayout(view === 'layout');
-    if (!next.clips.length || view === 'prepare') preparing = true;
-    if (view === 'edit' && next.clips.length) setEditor('speech');
-    tracks.resetZoom(); scheduleDraft(); render();
-    scheduleWarmUp(8, 0, 0);
-    void optimizeInlineAssets();
-  };
-  if (revision === fileSavedRevision) { apply(); return; }
-  const body=showDialog('替换当前工作区？');
-  body.append(elements('p','','新工程将替换当前草稿。你可以先保存一份工程文件。'));
-  const bar=elements('div','dialog-actions');
-  bar.append(action('取消',false,closeDialog),action('先保存并继续',false,async ()=>{
-    if (!await saveFile() || !dialog.open || !bar.isConnected) return;
-    try {
-      // Reopening the same file after saving must not restore the copy read before that save.
-      const reopenedCurrent = file && projectFile && await file.isSameEntry(projectFile);
-      if (!dialog.open || !bar.isConnected) return;
-      dialog.close();
-      if (!reopenedCurrent) apply();
-    } catch (error) { notify('无法确认工程文件，当前工作区已保留。' + error.message); }
-  }),action('替换',true,()=>{ dialog.close(); apply(); })); body.append(bar);
-}
-async function readProject(file) {
-  checkProjectFileSize(file);
-  const imported = validateProject(JSON.parse(await file.text()));
-  for (const font of imported.fonts || []) await checkFontFile(font);
-  return imported;
-}
-function readSelectedProject(input) {
-  const file = input.files[0];
-  input.value = '';
-  return file ? readProject(file) : null;
-}
-async function openProjectFile() {
-  if (!desktopFiles) { $('open-project').click(); return; }
-  try {
-    const [file] = await window.showOpenFilePicker({ types: projectFileTypes });
-    replaceProject(await readProject(await file.getFile()), { file });
-  } catch (error) {
-    if (error.name !== 'AbortError') notify('打开失败，当前工程已保留。' + error.message);
-  }
-}
-$('open-project').onchange = async e => {
-  try {
-    const next=await readSelectedProject(e.target);
-    if (next) replaceProject(next);
-  } catch (error) { notify('打开失败，当前工程已保留。' + error.message); }
-};
 $('preset-source').onchange = async e => {
   try {
     const source = await readSelectedProject(e.target);
@@ -947,138 +824,21 @@ $('preset-source').onchange = async e => {
     actions.append(action('取消',false,closeDialog),confirm); body.append(choices,actions);
   } catch (error) { notify('导入失败。' + error.message); }
 };
-function mp4QualityControls(previous = {}) {
-  const panel = elements('div', 'export-quality'), custom = elements('div', 'export-fields');
-  const preset = elements('select'), resolution = elements('select'), bitrate = elements('input');
-  const summary = elements('p');
-  summary.setAttribute('role', 'status');
-  for (const [value, label] of Object.entries(MP4_QUALITIES)) preset.add(new Option(label, value));
-  for (const value of Object.keys(MP4_RESOLUTIONS)) {
-    resolution.add(new Option(value === 'original' ? '原始分辨率' : value === '2160p' ? '2160p（4K）' : value, value));
-  }
-  preset.value = previous.preset ?? 'high';
-  resolution.value = previous.resolution ?? 'original';
-  const initialBitrate = previous.bitrateMbps ?? Math.round(mp4VideoSettings(project).bitrate / 100_000) / 10;
-  Object.assign(bitrate, { type: 'number', min: '0.1', step: 'any',
-    value: Number.isFinite(initialBitrate) ? String(initialBitrate) : '' });
-  const field = (label, control) => {
-    const item = elements('label', '', label);
-    item.append(control);
-    return item;
-  };
-  custom.append(field('分辨率', resolution), field('视频码率（Mbps）', bitrate));
-  panel.append(field('MP4 画质', preset), custom, summary);
-  const read = () => ({ preset: preset.value, resolution: resolution.value, bitrateMbps: bitrate.valueAsNumber });
-  return { panel, read, refresh() {
-    custom.hidden = preset.value !== 'custom';
-    try {
-      const { width, height, bitrate: target } = mp4VideoSettings(project, read());
-      const compression = preset.value === 'custom'
-        ? `目标码率 ${(target / 1_000_000).toLocaleString('zh-CN', { maximumFractionDigits: 2 })} Mbps`
-        : '优先保持画质，文件大小随画面变化';
-      summary.textContent = `${width} × ${height} · ${project.fps} 帧/秒 · ${compression}`;
-      bitrate.removeAttribute('aria-invalid');
-      return true;
-    } catch (error) {
-      summary.textContent = error.message;
-      bitrate.setAttribute('aria-invalid', 'true');
-      return false;
-    }
-  } };
-}
-
-function exportMenu(previous = {}) {
-  pause(); paint();
-  const body=showDialog('导出工程');
-  const channels = elements('div', 'export-channels');
-  const include = (name, checked) => {
-    const input = Object.assign(elements('input'), { type: 'checkbox', checked: checked !== false });
-    const label = elements('label'); label.append(input, elements('span', '', name)); channels.append(label);
-    return input;
-  };
-  const shared = include('保留共有频道', previous.includeShared), wolves = include('保留人狼频道', previous.includeWolves);
-  body.append(channels);
-  const fields = elements('div', 'export-fields'), summary = elements('p');
-  summary.setAttribute('role', 'status');
-  const select = (label, placeholder, selected) => {
-    const field = elements('label', '', label), input = elements('select');
-    input.add(new Option(placeholder, ''));
-    for (const [i, clip] of project.clips.entries()) {
-      const preview = (clip.title || clip.text || '空发言').replace(/\s+/g, ' ').slice(0, 24);
-      input.add(new Option((i + 1) + ' · ' + preview, clip.id));
-    }
-    input.value = selected || ''; field.append(input); fields.append(field);
-    return input;
-  };
-  const first = select('从', '工程开头', previous.firstClipId);
-  const last = select('到（含本段）', '工程结尾（含尾奏）', previous.lastClipId);
-  if (project.clips.length) body.append(fields);
-  body.append(summary);
-  const mp4 = canSaveMp4(), quality = mp4 ? mp4QualityControls(previous.mp4) : null;
-  const range = () => ({ firstClipId: first.value, lastClipId: last.value, includeShared: shared.checked, includeWolves: wolves.checked,
-    ...(quality && { mp4: quality.read() }) });
-  const preview = action('预览所选视角', false, () => {
-    const chosen = range(), plan = planExport(project, chosen);
-    const area = showDialog('预览 · ' + plan.label);
-    mountExportPreview(area, plan, { elements, action, back: () => exportMenu(chosen) });
-  });
-  body.append(preview);
-  if (quality) body.append(quality.panel);
-  const buttons = [];
-  for (const [label,desc,glyph,fn,maxFrames] of [
-    ['成片视频（MP4）',mp4 ? '将所选视角保存为一个视频文件。' : '需要桌面版或支持保存文件的 Chrome / Edge。','film',exportMp4,mp4 ? Infinity : 0],
-    ['成片视频（AVI）',`逐帧导出 · 单次最多 ${formatAudioTime(AVI_LIMITS.frames / project.fps)}`,'film',exportAvi,AVI_LIMITS.frames],
-    ['Premiere 分层包','所选视角的分层画面、音轨、工程与素材。','layers',exportPremiere,PREMIERE_LIMITS.frames],
-  ]) {
-    const btn=elements('button','export-choice'); btn.type='button'; btn.innerHTML=icon(glyph,22);
-    const group=elements('span'); group.append(elements('strong','',label),elements('small','',desc)); btn.append(group);
-    btn.onclick=()=>runExport(label,fn,range()); body.append(btn); buttons.push({btn, maxFrames, fn});
-  }
-  const update = () => {
-    const qualityValid = quality?.refresh() ?? true;
-    try {
-      const { startFrame, endFrame, label, totalOmitted } = planExport(project, range()), count = endFrame - startFrame;
-      preview.disabled = count === 0;
-      for (const {btn, maxFrames, fn} of buttons) btn.disabled = count === 0 || count > maxFrames || (fn === exportMp4 && !qualityValid);
-      summary.textContent = count === 0 ? '此范围没有可导出的帧，请扩大范围。' :
-        `${label} · ${formatAudioTime(count / project.fps)}` + (totalOmitted ? ` · 跳过 ${totalOmitted} 段` : '') +
-        (buttons.every(({maxFrames}) => count > maxFrames) ? '。超过单次导出帧数，请缩短范围。' : '');
-    } catch (error) {
-      preview.disabled = true;
-      buttons.forEach(({btn}) => { btn.disabled = true; }); summary.textContent = error.message;
-    }
-  };
-  quality?.panel.addEventListener('input', update);
-  first.onchange = last.onchange = shared.onchange = wolves.onchange = update; update();
-}
-async function runExport(label, fn, range) {
-  const body=showDialog('正在导出'+label);
-  const status=elements('p','','准备中…'), bar=elements('progress');
-  bar.max=1; bar.value=0; bar.setAttribute('aria-label','导出进度'); status.setAttribute('role','status');
-  const actions=elements('div','dialog-actions'); actions.append(action('取消导出',false,closeDialog));
-  body.append(status,bar,actions);
-  const controller=new AbortController(); exportTask=controller;
-  try {
-    const result=await fn(project,(fraction,message)=>{ bar.value=fraction; status.textContent=message; },controller.signal,range);
-    if (fn === exportMp4) exportMenu(range);
-    else dialog.close();
-    notify('已生成 '+result.filename);
-  } catch (error) {
-    if (controller.signal.aborted) { dialog.close(); notify('已取消导出。'); }
-    else if (error.name === 'AbortError' && fn === exportMp4) exportMenu(range);
-    else { $('dialog-title').textContent='导出未完成'; status.textContent=error.message; bar.remove(); actions.replaceChildren(action('关闭',false,closeDialog), action(fn === exportMp4 ? '调整导出设置' : '调整导出范围',true,()=>exportMenu(range))); }
-  } finally { exportTask=null; }
+function openExportDialog() {
+  pause();
+  paint();
+  exportDialog.open(project);
 }
 
 function newReplay() {
   const rosterClipId = frameAt(project, displayTime()).clip?.id || project.clips.at(-1)?.id || '';
-  replaceProject(withNewProjectDefaults(newReplayFrom(project, rosterClipId)),{time:0,view:'edit'});
+  projectFiles.replace(withNewProjectDefaults(newReplayFrom(project, rosterClipId)),{time:0,view:'edit'});
 }
 $('file-menu').onclick=()=>menu($('file-menu'),[
-  ['新建对局','file','',()=>replaceProject(withNewProjectDefaults(createVillageProject({skin:'blank'})), {time:0,view:'prepare'})],
+  ['新建对局','file','',()=>projectFiles.replace(withNewProjectDefaults(createVillageProject({skin:'blank'})), {time:0,view:'prepare'})],
   ['用当前人物开新一局','users','',newReplay],
-  ['打开工程…','folder','Ctrl+O',openProjectFile],
-  ['另存为…','save','Ctrl+Shift+S',()=>saveFile(true)],
+  ['打开工程…','folder','Ctrl+O',projectFiles.open],
+  ['另存为…','save','Ctrl+Shift+S',()=>projectFiles.save(true)],
   { label:'高级工具…',glyph:'settings',children:[
     {label:layoutMode?'返回对局脚本':'自由布景',glyph:'layers',action:()=>layoutMode ? setEditor('speech') : setLayout(true)},
     {label:'从其他工程复用…',glyph:'package',action:()=>$('preset-source').click()},
@@ -1087,8 +847,9 @@ $('file-menu').onclick=()=>menu($('file-menu'),[
 $('edit-speech').onclick=()=>setEditor('speech');
 $('edit-prepare').onclick=()=>openPreparation();
 $('edit-layout').onclick=()=>setLayout(true);
-$('project-name').onclick=rename; $('save-project').onclick=()=>saveFile(); $('export').onclick=()=>exportMenu();
-$('undo').onclick=()=>restore(undoStack,redoStack); $('redo').onclick=()=>restore(redoStack,undoStack);
+$('project-name').onclick=rename; $('save-project').onclick=()=>projectFiles.save(); $('export').onclick=openExportDialog;
+$('undo').onclick = () => restore('undo');
+$('redo').onclick = () => restore('redo');
 $('new-clip').onclick=addClip; $('previous-clip').onclick=()=>reorderClip(-1); $('next-clip').onclick=()=>reorderClip(1);
 $('script-add-speech').onclick = addClip;
 $('script-tools').onclick = () => menu($('script-tools'), [
@@ -1139,113 +900,19 @@ document.addEventListener('fullscreenchange', () => {
   const label = document.fullscreenElement ? '退出全屏' : '全屏预览';
   $('fullscreen').title = label; $('fullscreen').setAttribute('aria-label', label); fitCanvas();
 });
-document.addEventListener('pointerdown', event => {
-  lastInputWasKeyboard = false;
-  const range = event.target?.closest?.('input[type="range"]');
-  pointerDraggingRange = range && !range.closest('dialog') ? range : null;
-}, true);
-for (const type of ['pointerup', 'pointercancel']) {
-  window.addEventListener(type, () => {
-    const range = pointerDraggingRange;
-    pointerDraggingRange = null;
-    if (range) setTimeout(() => { if (document.activeElement === range) range.blur(); }, 0);
-  }, true);
-}
-document.addEventListener('keydown', event => {
-  if (event.key === 'Tab') lastInputWasKeyboard = true;
-}, true);
-document.addEventListener('focusin', event => {
-  const el = event.target;
-  if (['number', 'text'].includes(inputKind(el))) {
-    el.dataset.committedValue = el.value;
-    delete el.dataset.dirty;
-  }
-}, true);
-document.addEventListener('input', event => {
-  const el = event.target;
-  if (['number', 'text'].includes(inputKind(el))) {
-    if (el.dataset.committedValue === undefined) el.dataset.committedValue = el.defaultValue ?? '';
-    if (el.value !== el.dataset.committedValue) el.dataset.dirty = '1';
-    else delete el.dataset.dirty;
-  }
-}, true);
-document.addEventListener('change', event => {
-  const el = event.target;
-  const kind = inputKind(el);
-  if (kind === 'number' || kind === 'text') {
-    el.dataset.committedValue = el.value;
-    delete el.dataset.dirty;
-  } else if (kind === 'select' && !lastInputWasKeyboard && !el.closest('dialog')) {
-    el.blur();
-  }
-}, true);
-document.addEventListener('keydown', e => {
-  if (e.isComposing || document.querySelector('dialog[open]')) return;
-  if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey && !e.altKey && inputKind(e.target) === 'number') {
-    if (typeof e.target.checkValidity === 'function' && !e.target.checkValidity()) { e.target.reportValidity(); return; }
-    e.preventDefault();
-    e.target.blur();
-    return;
-  }
-  const intent = classifyShortcut(e, { preparing, menuOpen: !$('menu').hidden, lastInputWasKeyboard });
-  if (!intent) return;
-  switch (intent.action) {
-    case 'save':
-      e.preventDefault(); document.activeElement?.blur(); void saveFile(intent.asCopy); break;
-    case 'open':
-      e.preventDefault(); void openProjectFile(); break;
-    case 'undo':
-      e.preventDefault(); restore(undoStack, redoStack); break;
-    case 'redo':
-      e.preventDefault(); restore(redoStack, undoStack); break;
-    case 'revert-input': {
-      e.preventDefault();
-      const field = intent.field;
-      if (field.dataset.committedValue !== undefined) field.value = field.dataset.committedValue;
-      delete field.dataset.dirty;
-      delete field.dataset.pDirty;
-      break;
-    }
-    case 'blur-field': {
-      e.preventDefault();
-      const field = intent.field;
-      if (intent.revert && field.dataset.committedValue !== undefined) field.value = field.dataset.committedValue;
-      delete field.dataset.dirty;
-      delete field.dataset.pDirty;
-      field.blur();
-      break;
-    }
-    case 'close-menu':
-      closeMenu(); break;
-    case 'duplicate':
-      e.preventDefault(); duplicate(); break;
-    case 'remove':
-      e.preventDefault(); removeSelected(); break;
-    case 'play': {
-      e.preventDefault();
-      if (intent.commitField) {
-        if (isDirtyInput(intent.commitField)) {
-          if (typeof intent.commitField.checkValidity === 'function' && !intent.commitField.checkValidity()) {
-            intent.commitField.reportValidity();
-            break;
-          }
-          intent.commitField.blur();
-        } else {
-          intent.commitField.blur();
-        }
-      }
-      void play();
-      break;
-    }
-    case 'step-back':
-      e.preventDefault(); seek(time - 1 / project.fps); break;
-    case 'step-forward':
-      e.preventDefault(); seek(time + 1 / project.fps); break;
-    case 'seek-start':
-      e.preventDefault(); seek(0); break;
-    case 'seek-end':
-      e.preventDefault(); seek(duration(project)); break;
-  }
+bindStudioKeyboard(() => ({ preparing, menuOpen: !$('menu').hidden }), {
+  save: ({ asCopy }) => projectFiles.save(asCopy),
+  open: projectFiles.open,
+  undo: () => restore('undo'),
+  redo: () => restore('redo'),
+  'close-menu': closeMenu,
+  duplicate,
+  remove: removeSelected,
+  play,
+  'step-back': () => seek(time - 1 / project.fps),
+  'step-forward': () => seek(time + 1 / project.fps),
+  'seek-start': () => seek(0),
+  'seek-end': () => seek(duration(project)),
 });
 
 function projectPoint(event) {

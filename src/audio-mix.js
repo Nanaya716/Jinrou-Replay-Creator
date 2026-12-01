@@ -1,14 +1,16 @@
-import { assetURL, audioSpans } from './render.js';
+import { assetURL } from './media/source.js';
+import { audioSpans } from './media/audio-spans.js';
 import { audioLevelPoints, audioSourceTime } from './audio.js';
+import { uiMessages } from './i18n.js';
 
 export const SAMPLE_RATE = 48000;
 export const MAX_AUDIO_BYTES = 128 * 1024 * 1024;
-export const abort = signal => { if (signal?.aborted) throw new DOMException('已取消导出。', 'AbortError'); };
+export const abort = signal => { if (signal?.aborted) throw new DOMException(uiMessages().export.cancelled, 'AbortError'); };
 
 export function cancellable(promise, signal) {
   if (!signal) return promise;
   return new Promise((resolve, reject) => {
-    const cancel = () => { cleanup(); reject(new DOMException('已取消导出。', 'AbortError')); };
+    const cancel = () => { cleanup(); reject(new DOMException(uiMessages().export.cancelled, 'AbortError')); };
     const cleanup = () => signal.removeEventListener('abort', cancel);
     signal.addEventListener('abort', cancel, { once: true });
     Promise.resolve(promise).then(value => { cleanup(); resolve(value); }, error => { cleanup(); reject(error); });
@@ -56,8 +58,8 @@ export function isSilentMp4(buffer) {
 
 async function fetchAudio(asset, signal) {
   const response = await fetch(assetURL(asset.src), { signal });
-  if (!response.ok) throw new Error(`无法读取音频素材「${asset.name}」。`);
-  if (Number(response.headers.get('content-length')) > MAX_AUDIO_BYTES) throw new Error(`音频源「${asset.name}」超过 128 MB 上限。`);
+  if (!response.ok) throw new Error(uiMessages().export.errors.audioRead(asset.name));
+  if (Number(response.headers.get('content-length')) > MAX_AUDIO_BYTES) throw new Error(uiMessages().export.errors.audioSourceLimit(asset.name));
   const reader = response.body.getReader(), parts = [];
   let bytes = 0;
   try {
@@ -66,7 +68,7 @@ async function fetchAudio(asset, signal) {
       const { value, done } = await reader.read();
       if (done) break;
       bytes += value.byteLength;
-      if (bytes > MAX_AUDIO_BYTES) throw new Error(`音频源「${asset.name}」超过 128 MB 上限。`);
+      if (bytes > MAX_AUDIO_BYTES) throw new Error(uiMessages().export.errors.audioSourceLimit(asset.name));
       parts.push(value);
     }
   } finally { await reader.cancel().catch(() => {}); reader.releaseLock(); }
@@ -83,7 +85,7 @@ export function createAudioMixer(project, offset, samples, signal, onRead = () =
   })).filter(span => span.firstSample < span.lastSample);
   if (!spans.length) return null;
   const OfflineContext = globalThis.OfflineAudioContext || globalThis.webkitOfflineAudioContext;
-  if (!OfflineContext) throw new Error('浏览器不支持离线音频混音，请使用桌面 Chrome / Edge。');
+  if (!OfflineContext) throw new Error(uiMessages().export.errors.offlineMix);
   const decoder = new OfflineContext(2, 1, SAMPLE_RATE), decoded = new Map();
   const assets = new Map(project.assets.map(asset => [asset.id, asset]));
 
@@ -97,7 +99,7 @@ export function createAudioMixer(project, offset, samples, signal, onRead = () =
     for (const { layer } of active) {
       if (decoded.has(layer.assetId)) continue;
       const asset = assets.get(layer.assetId);
-      if (!asset) throw new Error(`音频图层「${layer.name}」引用的素材不存在。`);
+      if (!asset) throw new Error(uiMessages().export.errors.audioLayerMissing(layer.name));
       onRead(asset);
       const data = await fetchAudio(asset, signal);
       abort(signal);
@@ -106,10 +108,10 @@ export function createAudioMixer(project, offset, samples, signal, onRead = () =
       try { buffer = await cancellable(decoder.decodeAudioData(data), signal); }
       catch (error) {
         abort(signal);
-        throw new Error(`无法解码「${asset.name}」的音频。${asset.type === 'video' ? '如果视频本来无声，请把该视频图层音量设为 0。' : ''}有声素材可以转为 WAV 后作为独立音轨导入。`, { cause: error });
+        throw new Error(uiMessages().export.errors.audioDecode(asset), { cause: error });
       }
       bytes += decodedSize(buffer);
-      if (bytes > MAX_AUDIO_BYTES) throw new Error('同时使用的解码音频超过 128 MB 上限，请缩短音频素材。');
+      if (bytes > MAX_AUDIO_BYTES) throw new Error(uiMessages().export.errors.decodedLimit);
       decoded.set(asset.id, buffer);
     }
     if (!active.some(({ layer }) => decoded.get(layer.assetId))) return null;

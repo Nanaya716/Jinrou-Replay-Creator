@@ -1,5 +1,5 @@
 import { timeline } from './model.js';
-import { layerGeometry } from './render.js';
+import { layerGeometry } from './rendering/frame-layers.js';
 import { noteDefinition } from './notes.js';
 
 export function resizeGeometry(before, dx, dy, axis = 'both', keepAspect = false) {

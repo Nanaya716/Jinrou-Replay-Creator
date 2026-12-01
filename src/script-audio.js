@@ -1,5 +1,6 @@
 import { duration, makeLayer, MAX_SECONDS, nextDayStart, nightIntervals, SCRIPT_AUDIO_TRACKS, timeline } from './model.js';
-import { assetURL, audioSpans } from './render.js';
+import { assetURL } from './media/source.js';
+import { audioSpans } from './media/audio-spans.js';
 import { checkMediaFiles, readMediaFile } from './local-files.js';
 import { audioCaptionBox, formatAudioTime, nightAudioRange } from './audio.js';
 import { createAudioTrimmer } from './audio-trimmer.js';

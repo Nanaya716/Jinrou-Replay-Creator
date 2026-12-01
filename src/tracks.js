@@ -1,7 +1,7 @@
 import { timeline, duration, frameAt, organizationGroups, createOrganizationGroup, moveToGroup, isLockedStage } from './model.js';
 import { createAssetThumbnail, layerThumbnailAssetId } from './thumbnails.js';
 import { audioSelectionLength } from './audio.js';
-import { audioSpans } from './render.js';
+import { audioSpans } from './media/audio-spans.js';
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const colors = [

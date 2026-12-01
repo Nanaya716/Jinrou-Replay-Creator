@@ -1,4 +1,4 @@
-import { assetURL } from './render.js';
+import { assetURL } from './media/source.js';
 import { uploadToMediaVault } from './local-files.js';
 
 const PREVIEW = 240, OUTPUT = 176;

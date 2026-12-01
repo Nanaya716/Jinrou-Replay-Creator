@@ -6,7 +6,7 @@ import { parseSpeechScript } from '../src/script-import.js';
 import { autoPortraitFraming, makePortraitExpression, setDefaultPortrait } from '../src/portrait-layout.js';
 import { addVillagePlayer, isVillageProject } from '../src/village-kit.js';
 import { remapCuePositions } from '../src/speech-edit.js';
-import { resolvedLayers } from '../src/render.js';
+import { resolvedLayers } from '../src/rendering/frame-layers.js';
 import { exportFrameRange } from '../src/export-range.js';
 import { openingDuration, OPENING_LIMITS } from '../src/opening.js';
 

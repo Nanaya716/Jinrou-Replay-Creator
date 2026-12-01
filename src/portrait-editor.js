@@ -1,5 +1,8 @@
 import { makeClip, timeline, isSceneClip } from './model.js';
-import { assetURL, createRenderer, layerGeometry, resolvedLayers, visibleImageBounds, replyPortraitImageBounds } from './render.js';
+import { assetURL } from './media/source.js';
+import { createRenderer } from './render.js';
+import { layerGeometry, resolvedLayers } from './rendering/frame-layers.js';
+import { visibleImageBounds, replyPortraitImageBounds } from './rendering/image-bounds.js';
 import { ensureReplyLayers } from './replies.js';
 import { scrubField } from './number-field.js';
 import { portraitGeometry, portraitGuides, portraitImageBounds, portraitSpaceCenter, portraitSubjectCenterX, snapPortrait, defaultPortraitExpression, autoPortraitFraming, makePortraitExpression } from './portrait-layout.js';

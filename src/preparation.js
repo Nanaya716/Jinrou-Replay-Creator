@@ -1,6 +1,6 @@
 import { uid } from './model.js';
 import { applyVillageSkin, clearVillageSkin, addVillagePlayer, removeVillagePlayer, layoutVillageRoster, villageCharacter, setVillageNoteWidth, villageNoteWidth } from './village-kit.js';
-import { assetURL } from './render.js';
+import { assetURL } from './media/source.js';
 import { openAvatarEditor, createAvatarSources } from './avatar-editor.js';
 import { openPortraitEditor } from './portrait-editor.js';
 import { makePortraitExpression } from './portrait-layout.js';

@@ -1,12 +1,16 @@
 import { SCRIPT_AUDIO_TRACKS, validateProject, projectVisualLayers } from './model.js';
 import { audioLevelPoints } from './audio.js';
-import { assetURL, audioSpans, createRenderer, layerSignature, resolvedLayers } from './render.js';
+import { assetURL } from './media/source.js';
+import { audioSpans } from './media/audio-spans.js';
+import { createRenderer } from './render.js';
+import { layerSignature, resolvedLayers } from './rendering/frame-layers.js';
 import { exportFileStem, planExport } from './export-range.js';
+import { uiMessages } from './i18n.js';
 
 export const PREMIERE_LIMITS = { frames: 18000, images: 2000, pixels: 2_000_000_000, bytes: 256 * 1024 * 1024 };
 const encoder = new TextEncoder();
 const xml = value => String(value).replace(/[<>&"']/g, character => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' })[character]);
-const abort = signal => { if (signal?.aborted) throw new DOMException('已取消导出。', 'AbortError'); };
+const abort = signal => { if (signal?.aborted) throw new DOMException(uiMessages().export.cancelled, 'AbortError'); };
 
 function download(blob, filename) {
   const url = URL.createObjectURL(blob);
@@ -19,7 +23,7 @@ export function rasterPlan(project, range) {
   const { project: output, startFrame, endFrame, suffix, label, totalOmitted } = planExport(project, range);
   project = output;
   const frames = endFrame - startFrame;
-  if (frames > PREMIERE_LIMITS.frames) throw new Error('Premiere 分层导出最多支持 18000 帧，请分段导出。');
+  if (frames > PREMIERE_LIMITS.frames) throw new Error(uiMessages().export.errors.premiereFrames);
   const tracks = projectVisualLayers(project).filter(layer => !layer.hidden || layer.note?.changes.some(change => change.hidden === false)).map(layer => ({ layer, segments: [] }));
   const background = { layer: { id: '__canvas-background__', name: '画布底色', type: 'text' }, base: true, segments: frames ? [{ start: 0, end: frames, signature: 'canvas-background' }] : [] };
   let imageCount = frames ? 1 : 0;
@@ -38,7 +42,7 @@ export function rasterPlan(project, range) {
         track.segments.push({ start: frame, end: frame + 1, signature, ...(layer.stageOpacity ? { opacity: [layer.opacity] } : {}) });
         imageCount++;
         if (imageCount > PREMIERE_LIMITS.images || imageCount * project.width * project.height > PREMIERE_LIMITS.pixels) {
-          throw new Error('分层 PNG 导出超出上限（2000 张或累计 20 亿像素）。请缩短工程、降低分辨率，或先导出视频。');
+          throw new Error(uiMessages().export.errors.premierePngLimit);
         }
       }
     }
@@ -83,7 +87,7 @@ export async function buildZip(entries, signal) {
     parts.push(header, blob); central.push(directory); offset += header.length + blob.size;
   }
   const centralLength = central.reduce((sum, part) => sum + part.length, 0);
-  if (offset + centralLength > 0xffffffff || entries.length > 65535) throw new Error('ZIP 文件过大。');
+  if (offset + centralLength > 0xffffffff || entries.length > 65535) throw new Error(uiMessages().export.errors.zipLimit);
   const end = new Uint8Array(22), view = new DataView(end.buffer);
   view.setUint32(0, 0x06054b50, true); view.setUint16(8, entries.length, true); view.setUint16(10, entries.length, true); view.setUint32(12, centralLength, true); view.setUint32(16, offset, true);
   return new Blob([...parts, ...central, end], { type: 'application/zip' });
@@ -97,8 +101,8 @@ function extension(asset) {
 
 async function boundedAsset(asset, remaining, signal) {
   const response = await fetch(assetURL(asset.src), { signal });
-  if (!response.ok) throw new Error(`无法读取素材「${asset.name}」。`);
-  if (Number(response.headers.get('content-length')) > remaining) throw new Error('全部源素材超过 ZIP 256 MB 上限。分段仍保留全部素材，请减小素材文件。');
+  if (!response.ok) throw new Error(uiMessages().export.errors.sourceAsset(asset.name));
+  if (Number(response.headers.get('content-length')) > remaining) throw new Error(uiMessages().export.errors.sourceSize);
   const reader = response.body.getReader();
   const chunks = [];
   let size = 0;
@@ -108,7 +112,7 @@ async function boundedAsset(asset, remaining, signal) {
       const { done, value } = await reader.read();
       if (done) break;
       size += value.byteLength;
-      if (size > remaining) { await reader.cancel(); throw new Error('全部源素材超过 ZIP 256 MB 上限。分段仍保留全部素材，请减小素材文件。'); }
+      if (size > remaining) { await reader.cancel(); throw new Error(uiMessages().export.errors.sourceSize); }
       chunks.push(value);
     }
   } finally { reader.releaseLock(); }
@@ -163,7 +167,7 @@ export function premiereXML(project, plan, sources) {
     const fromFrame = Math.max(rangeStart, startFrame), toFrame = Math.min(rangeEnd, lastFrame);
     if (toFrame <= fromFrame) continue;
     const source = sources.get(layer.assetId);
-    if (!source) throw new Error(`音频素材不存在：${layer.name}`);
+    if (!source) throw new Error(uiMessages().export.errors.audioMissing(layer.name));
     const entries = audioTracks.get(layer.audioTrack) || [];
     const step = loopLength ? Math.max(1, loopLength * project.fps) : lastFrame - startFrame;
     const firstLoop = loopLength ? Math.max(0, Math.floor((fromFrame - firstFrame) / step)) : 0;
@@ -190,24 +194,25 @@ export function premiereXML(project, plan, sources) {
 }
 
 export async function exportPremiere(project, onProgress = () => {}, signal, range) {
+  const progressText = uiMessages().export.progress;
   abort(signal);
   validateProject(project);
-  onProgress(0, '检查分层导出规模…');
+  onProgress(0, progressText.premiereCheck);
   const plan = rasterPlan(project, range);
-  if (!plan.frames) throw new Error('所选范围没有可导出的视频帧。');
+  if (!plan.frames) throw new Error(uiMessages().export.errors.noFrames);
   project = plan.project;
   const canvas = document.createElement('canvas'), renderer = createRenderer(canvas);
   const entries = [], sources = new Map();
   let bytes = 0, completed = 0;
   const add = (name, blob) => {
     bytes += blob.size;
-    if (bytes > PREMIERE_LIMITS.bytes) throw new Error('分层导出超过 256 MB 上限，请分段导出或降低分辨率。');
+    if (bytes > PREMIERE_LIMITS.bytes) throw new Error(uiMessages().export.errors.premiereSize);
     entries.push({ name, blob });
   };
   try {
     for (const [index, asset] of project.assets.entries()) {
       abort(signal);
-      onProgress(0.15 * index / Math.max(1, project.assets.length), `收集素材：${asset.name}`);
+      onProgress(0.15 * index / Math.max(1, project.assets.length), progressText.collect(asset.name));
       const blob = await boundedAsset(asset, PREMIERE_LIMITS.bytes - bytes, signal);
       const name = exportFileStem(asset.name).replace(/\.[a-z\d]{1,6}$/i, '');
       const path = `media/${String(index + 1).padStart(3, '0')}-${name}.${extension(asset)}`;
@@ -226,19 +231,19 @@ export async function exportPremiere(project, onProgress = () => {}, signal, ran
           transparent: !track.base, layerId: track.base ? '__background_only_no_layer__' : track.layer.id,
           straightStageOpacity: Boolean(segment.opacity),
         });
-        const blob = await new Promise((resolve, reject) => canvas.toBlob(result => result ? resolve(result) : reject(new Error('无法生成透明 PNG。')), 'image/png'));
+        const blob = await new Promise((resolve, reject) => canvas.toBlob(result => result ? resolve(result) : reject(new Error(uiMessages().export.errors.png)), 'image/png'));
         segment.path = `renders/layer-${String(trackIndex + 1).padStart(3, '0')}-${String(segmentIndex + 1).padStart(5, '0')}.png`;
         add(segment.path, blob);
-        onProgress(0.15 + 0.75 * ++completed / Math.max(1, plan.imageCount), `渲染分层 PNG ${completed}/${plan.imageCount}`);
+        onProgress(0.15 + 0.75 * ++completed / Math.max(1, plan.imageCount), progressText.premiereFrames(completed, plan.imageCount));
       }
     }
     add('project.json', new Blob([JSON.stringify(project, null, 2)], { type: 'application/json' }));
     add('sequence.xml', new Blob([premiereXML(project, plan, sources)], { type: 'application/xml' }));
     add('README.txt', new Blob([`导出范围：${plan.label}第 ${plan.startFrame + 1}–${plan.endFrame} 帧（${plan.frames} 帧，${project.fps} fps）。序列从 0 开始，画面与音频沿用所选视角的时序。\n此包保留该视角的工程与全部原素材，分段只减少渲染帧和 PNG，不减少源素材体积。\n\n`, `Jinrou Replay Creator — Premiere 分层交换包\n\n1. 完整解压 ZIP，再在 Adobe Premiere Pro 中导入 sequence.xml。\n2. 如果出现“链接媒体 / Locate”窗口，在 renders/ 或 media/ 中找到同名文件，并启用自动关联其他媒体。包内文件名唯一。由于解压位置事先未知，XML 使用 __JINROU_RELINK__ 路径占位符，需要首次手动重链接。请保留文件夹结构。\n\n分层规则与限制\n每个可见编辑器图层各占一条视频轨道，顺序从底到顶与编辑器一致，最底部额外保留画布底色。文字、姓名牌、立绘、裁剪、透明度、绿幕抠像、变换均按工程帧率烘焙成全画幅透明 PNG。连续蒙版字幕在推进期间逐帧烘焙；旧版逐字字幕与表情断句形成定时片段，停顿与静止画面会合并。关键帧运动和视频会逐帧烘焙。这些图层仍可在 Premiere 中单独移动、裁剪、增删，但文字与特效参数不是 Premiere 原生可编辑效果。\n\nmedia/ 保留所有原始素材，可用于在 Premiere 中手动替换烘焙片段。project.json 是该视角的工程副本，可重新导入本制作器。跨机继续编辑时请一并复制原工程的 Workspace，保留相对目录。包内 Workspace/assets/imported/ 另存了此工程导入的外部字体。\n\n音频与视频原声音轨单独保留媒体及图层音量。浏览器与 Premiere 的编解码器、声道映射可能不同，导入后请检查音量、左右声道、字体外观、起止时刻与音画同步。本包未经已安装的 Premiere 实机导入验证。\n\n导出保护上限：${PREMIERE_LIMITS.frames} 时间线帧、${PREMIERE_LIMITS.images} 张 PNG、累计 ${PREMIERE_LIMITS.pixels} 像素、${PREMIERE_LIMITS.bytes / 1024 / 1024} MB 文件。ZIP 使用无压缩条目，不需要安装依赖。帧数或 PNG 触限时可分段导出；全部源素材本身超限时须先减小素材。\n`], { type: 'text/plain;charset=utf-8' }));
-    abort(signal); onProgress(0.92, '打包 ZIP…');
+    abort(signal); onProgress(0.92, progressText.premiereZip);
     const blob = await buildZip(entries, signal);
     abort(signal); const result = download(blob, `${exportFileStem(project.title)}${plan.suffix}-Premiere.zip`);
-    onProgress(1, 'Premiere 分层包已导出。'); return result;
+    onProgress(1, progressText.premiereSaved); return result;
   } finally { renderer.dispose(); }
 }
 

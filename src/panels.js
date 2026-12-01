@@ -1,37 +1,26 @@
-import { uid, makeLayer, savePrefab, placePrefab, timeline, duration, clipDuration, cueOffset, frameAt, organizationGroups, createOrganizationGroup, moveToGroup, pruneOrganization, sceneArtField, sceneCopyField, snapshotSceneLayer, isSceneClip, isLockedStage } from './model.js';
+import { makeLayer, savePrefab, placePrefab, timeline, duration, clipDuration, frameAt, organizationGroups, createOrganizationGroup, moveToGroup, pruneOrganization, sceneArtField, sceneCopyField, snapshotSceneLayer, isSceneClip, isLockedStage } from './model.js';
 import { ensureReplyLayers } from './replies.js';
-import { layerGeometry, resolvedLayers, assetURL } from './render.js';
+import { layerGeometry, resolvedLayers } from './rendering/frame-layers.js';
+import { assetURL } from './media/source.js';
 import { fontOptions, fontFileInput, setLayerProperty } from './font-controls.js';
-import { scrubField } from './number-field.js';
 import { checkMediaFiles, mediaDuration, readMediaFile } from './local-files.js';
 import { supportsVoteLayer, alignPortraitBottom, flowTemplateAssetIds } from './model.js';
 import { ROSTER_STATES, rosterDefinition, rosterState, rosterAssetId, rosterAliveCount, setRosterCountImage, setRosterState } from './roster.js';
 import { createAssetThumbnail, layerThumbnailAssetId } from './thumbnails.js';
 import { supportsSlice } from './nine-slice.js';
 import { geometryEdits, setLayerGeometry } from './layout.js';
-import { villageCharacter } from './village-kit.js';
-import { openPortraitEditor } from './portrait-editor.js';
-import { defaultPortraitExpression, makePortraitExpression, setDefaultPortrait, autoPortraitFraming } from './portrait-layout.js';
-import { remapCuePositions } from './speech-edit.js';
+import { createCharacterPanel } from './panels/characters.js';
+import { createSpeechInspector } from './panels/speech.js';
+import { checkInput, clock, createPanelControls, element, field, key, nameInput, note, selectInput, textInput } from './panels/controls.js';
 
 const layerTypes = { image: '图片', video: '视频', audio: '音频', text: '文字', portrait: '角色立绘', name: '角色名牌', subtitle: '滚动字幕' };
 const typeIcons = { image: 'image', video: 'film', audio: 'music', text: 'type', portrait: 'user', name: 'contact', subtitle: 'captions' };
 const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
 const round = n => Math.round(n * 1000) / 1000;
 const shortText = (text, length = 22) => Array.from(text || '').slice(0, length).join('') || '空白发言';
-const clock = seconds => `${Math.floor(Math.max(0, seconds) / 60).toString().padStart(2, '0')}:${(Math.max(0, seconds) % 60).toFixed(2).padStart(5, '0')}`;
-
 function setMediaAsset(layer, assetId) {
   if (layer.assetId !== assetId && layer.audioEdit?.trim) delete layer.audioEdit.trim;
   layer.assetId = assetId;
-}
-
-function element(tag, className = '', children = []) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (typeof children === 'string') node.textContent = children;
-  else node.append(...(Array.isArray(children) ? children.filter(Boolean) : [children]));
-  return node;
 }
 
 export function createPanels(ctx) {
@@ -39,7 +28,6 @@ export function createPanels(ctx) {
   let addMenu = false;
   let modal = '';
   let modalNode = null;
-  let characterId = '';
   let prefabIds = [];
   let prefabName = '';
   let anchorId = '';
@@ -48,8 +36,6 @@ export function createPanels(ctx) {
   let assetSession = ctx.getSession?.();
   let sliceSession = ctx.getSession?.();
   const disabledSlices = new Map();
-  const folds = new Map();
-  const carets = new Map();
   const scrollPositions = new Map();
   const project = () => ctx.getProject();
   const selected = () => ctx.getSelection();
@@ -57,25 +43,21 @@ export function createPanels(ctx) {
   const findClip = (p, id) => p.clips.find(item => item.id === id);
   const lockedLayer = layer => layer.type !== 'audio' && isLockedStage(findClip(project(), layer.clipId));
 
-  function icon(name, size = 16) {
-    const node = element('span', 'p-icon');
-    node.setAttribute('aria-hidden', 'true');
-    node.innerHTML = ctx.icon(name, size);
-    return node;
+  const controls = createPanelControls(ctx, render);
+  const { icon, button, iconButton, numberInput, previewNumber, section, empty, assetSelect } = controls;
+  const characters = createCharacterPanel(ctx, controls, render);
+  const renderClipInspector = createSpeechInspector(ctx, controls, openCharacters);
+
+  function openCharacters(id) {
+    characters.select(id);
+    modal = 'characters';
+    addMenu = false;
+    render();
   }
 
-  function button(label, action, iconName = '', className = '') {
-    const node = element('button', `p-button ${className}`, [iconName && (typeof iconName === 'string' ? icon(iconName) : iconName), element('span', '', label)]);
-    node.type = 'button';
-    node.addEventListener('click', action);
-    return node;
-  }
-
-  function iconButton(label, action, iconName, className = '') {
-    const node = button(label, action, iconName, `p-icon-button ${className}`);
-    node.title = label;
-    node.setAttribute('aria-label', label);
-    return node;
+  function openSpeaker() {
+    const p = project();
+    openCharacters(frameAt(p, ctx.getTime()).character?.id || p.characters[0]?.id);
   }
 
   function layerThumbnail(layer, frame) {
@@ -84,110 +66,6 @@ export function createPanels(ctx) {
     const thumb = createAssetThumbnail(project().assets.find(asset => asset.id === assetId), icon(typeIcons[layer.type]), 'p-layer-thumb');
     thumb.dataset.layerThumbnail = layer.id;
     return thumb;
-  }
-
-  function key(node, value) {
-    node.dataset.pField = value;
-    return node;
-  }
-
-  function field(label, control, className = '') {
-    const row = element('label', `p-field ${className}`, [element('span', 'p-label', label), control]);
-    if (control.type === 'number') scrubField(row, control);
-    return row;
-  }
-
-  function textInput(value, change, fieldKey, multiline = false, eventName = 'input') {
-    const node = key(element(multiline ? 'textarea' : 'input', 'p-input'), fieldKey);
-    if (!multiline) node.type = 'text';
-    else node.rows = 4;
-    node.value = value ?? '';
-    node.maxLength = multiline ? 20000 : 200;
-    let composing = false, previous = node.value;
-    const changed = () => {
-      if (composing || node.value === previous) return;
-      delete node.dataset.pDirty;
-      previous = node.value;
-      change(node.value, node);
-    };
-    node.addEventListener('input', event => {
-      node.dataset.pDirty = '1';
-      if (eventName === 'input' && !event.isComposing) changed();
-    });
-    node.addEventListener('compositionstart', () => { composing = true; });
-    node.addEventListener('compositionend', () => { composing = false; if (eventName === 'input') changed(); });
-    if (eventName !== 'input') node.addEventListener(eventName, changed);
-    return node;
-  }
-
-  function nameInput(value, change, fieldKey) {
-    return textInput(value, (text, node) => {
-      if (!text.trim()) { node.setCustomValidity('名称不能为空。'); node.reportValidity(); return; }
-      node.setCustomValidity(''); change(text.trim());
-    }, fieldKey, false, 'change');
-  }
-
-  function numberInput(value, change, fieldKey, { min = -32768, max = 32768, step = 1, optional = false } = {}) {
-    const node = key(element('input', 'p-input p-number'), fieldKey);
-    node.type = 'number';
-    node.min = String(min);
-    node.max = String(max);
-    node.step = String(step);
-    node.value = value == null ? '' : String(round(value));
-    node.addEventListener('input', () => { node.dataset.pDirty = '1'; });
-    node.addEventListener('change', () => {
-      delete node.dataset.pDirty;
-      if (optional && node.value === '') return change(undefined);
-      const n = Number(node.value);
-      if (node.value === '' || !Number.isFinite(n)) { ctx.notify('请输入有效数字。'); render(); return; }
-      change(clamp(n, min, max));
-    });
-    return node;
-  }
-
-  function previewNumber(value, change, fieldKey, options) {
-    const input = numberInput(value, n => change(n, ctx.commit), fieldKey, options);
-    input.addEventListener('scrubpreview', () => change(input.valueAsNumber, (_label, mutate) => ctx.previewNumeric?.(mutate)));
-    input.addEventListener('scrubend', () => ctx.clearNumericPreview?.());
-    return input;
-  }
-
-  function selectInput(options, value, change, fieldKey) {
-    const node = key(element('select', 'p-input p-select'), fieldKey);
-    for (const [id, title] of options) {
-      const option = element('option', '', title);
-      option.value = id;
-      node.append(option);
-    }
-    node.value = value ?? '';
-    node.addEventListener('change', () => change(node.value));
-    return node;
-  }
-
-  function checkInput(label, checked, change, fieldKey) {
-    const input = key(element('input'), fieldKey);
-    input.type = 'checkbox';
-    input.checked = checked;
-    input.addEventListener('change', () => change(input.checked));
-    return element('label', 'p-check', [input, element('span', '', label)]);
-  }
-
-  function note(text) { return element('p', 'p-note', text); }
-
-  function section(title, children, sectionKey = title) {
-    const node = element('details', 'p-section');
-    node.open = folds.get(sectionKey) !== false;
-    node.append(element('summary', 'p-section-title', [element('span', '', title), icon('chevron-down', 13)]), element('div', 'p-section-content', children));
-    node.addEventListener('toggle', () => { folds.set(sectionKey, node.open); });
-    return node;
-  }
-
-  function empty(title, description, action) {
-    return element('div', 'p-empty', [icon('layers', 30), element('strong', '', title), note(description), action]);
-  }
-
-  function assetSelect(value, change, fieldKey, types = ['image'], blank = '未设置', required = false) {
-    return selectInput([...(required ? [] : [['', blank]]), ...project().assets.filter(a => types.includes(a.type)).map(a => [a.id, a.name])], value, change, fieldKey);
   }
 
   function snapshot() {
@@ -228,10 +106,6 @@ export function createPanels(ctx) {
   function mutateLayer(id, label, mutate, write = ctx.commit) {
     if (lockedLayer(findLayer(project(), id) || {})) return false;
     return write(label, p => { const layer = findLayer(p, id); if (layer) mutate(layer, p); });
-  }
-
-  function mutateClip(id, label, mutate) {
-    return ctx.commit(label, p => { const clip = findClip(p, id); if (clip) mutate(clip); });
   }
 
   function addLayer(type, x, y) {
@@ -773,10 +647,7 @@ export function createPanels(ctx) {
       const picker = replacementPicker(layer);
       body.append(button('从电脑替换…', () => picker.click(), 'folder', 'p-replace'), picker);
     }
-    if (['portrait', 'name'].includes(layer.type)) body.append(button('编辑角色图片…', () => {
-      characterId = frameAt(project(), ctx.getTime()).character?.id || '';
-      openCharacters();
-    }, 'portrait', 'p-replace'));
+    if (['portrait', 'name'].includes(layer.type)) body.append(button('编辑角色图片…', openSpeaker, 'portrait', 'p-replace'));
     const geometry = layerGeometry(layer, layerLocalTime(layer));
     const geometryFields = element('div', 'p-grid-2');
     for (const [property, label] of [['x', 'X'], ['y', 'Y'], ['w', '宽度'], ['h', '高度']]) {
@@ -907,78 +778,6 @@ export function createPanels(ctx) {
     }
   }
 
-  function renderClipInspector(body, clip) {
-    const id = clip.id;
-    const character = project().characters.find(item => item.id === clip.characterId);
-    const span = timeline(project()).find(item => item.clip.id === id);
-    const update = (property, value) => mutateClip(id, '编辑发言', target => { target[property] = value; });
-    const textarea = textInput(clip.text, (value, node) => {
-      carets.set(id, node.selectionStart ?? value.length);
-      mutateClip(id, '编辑发言文字', target => {
-        target.cues = remapCuePositions(target.text, value, target.cues || []);
-        target.text = value;
-      });
-    }, `clip-${id}-text`, true);
-    textarea.rows = 7; textarea.classList.add('p-speech-text'); textarea.placeholder = '输入这段发言……';
-    const saveCaret = () => carets.set(id, textarea.selectionStart ?? clip.text.length);
-    for (const event of ['select', 'keyup', 'click', 'blur']) textarea.addEventListener(event, saveCaret);
-    const expressions = [['', '默认立绘'], ...(character?.expressions || []).map(expression => [expression.id, expression.name])];
-    body.append(element('div', 'p-clip-summary', [element('span', '', `发言 ${String(project().clips.indexOf(clip) + 1).padStart(2, '0')}`), element('span', 'p-meta', `${clipDuration(clip).toFixed(2)} 秒`)]),
-      field('说话角色', selectInput([['', '未指定角色'], ...project().characters.map(item => [item.id, item.name])], clip.characterId, value => mutateClip(id, '更换发言角色', target => { target.characterId = value; target.expressionId = ''; for (const cue of target.cues || []) cue.expressionId = ''; }), `clip-${id}-character`)),
-      button(character ? '编辑角色与表情' : '创建角色', () => { if (character) characterId = character.id; openCharacters(); }, 'users', 'p-wide p-subtle'),
-      field('起始表情', selectInput(expressions, clip.expressionId || '', value => update('expressionId', value), `clip-${id}-expression`)),
-      field('发言内容', textarea),
-      element('div', 'p-grid-2', [field('字速 / 字每秒', numberInput(clip.rate, value => update('rate', value), `clip-${id}-rate`, { min: 0.1, max: 200, step: 0.1 })), field('结束停留 / 秒', numberInput(clip.hold, value => update('hold', value), `clip-${id}-hold`, { min: 0, max: 600, step: 0.1 }))]));
-    const addCue = () => {
-      const current = findClip(project(), id);
-      if (!current) return;
-      const at = Array.from(current.text.slice(0, carets.get(id) ?? current.text.length)).length;
-      if ((current.cues || []).some(cue => cue.at === at)) { ctx.notify(`第 ${at} 字后已有停顿，在下方修改即可。`); return; }
-      if (mutateClip(id, '插入字幕停顿', target => { target.cues ||= []; target.cues.push({ at, pause: 0.6, expressionId: '' }); target.cues.sort((a, b) => a.at - b.at); }) === false) return;
-      seekCue(id, findClip(project(), id).cues.findIndex(cue => cue.at === at));
-      ctx.notify(`已在第 ${at} 字后插入停顿。`);
-    };
-    const cues = element('div', 'p-cue-list');
-    const chars = Array.from(clip.text);
-    (clip.cues || []).forEach((cue, index) => {
-      const mutateCue = (property, value) => mutateClip(id, '编辑字幕停顿', target => {
-        if (target.cues[index]) target.cues[index][property] = value;
-        target.cues.sort((a, b) => a.at - b.at);
-      });
-      const context = `${chars.slice(Math.max(0, cue.at - 8), cue.at).join('')}│${chars.slice(cue.at, cue.at + 8).join('')}`;
-      const locate = () => {
-        seekCue(id, index);
-        const node = [...ctx.right.querySelectorAll('textarea')].find(item => item.dataset.pField === `clip-${id}-text`);
-        if (node) { const caret = chars.slice(0, cue.at).join('').length; carets.set(id, caret); node.focus({ preventScroll: true }); node.setSelectionRange(caret, caret); }
-      };
-      cues.append(element('div', 'p-cue-card', [
-        element('div', 'p-cue-header', [button(`停顿 ${index + 1}`, locate, 'text-cursor', 'p-cue-locate'), iconButton(`删除停顿 ${index + 1}`, () => mutateClip(id, '删除字幕停顿', target => target.cues.splice(index, 1)), 'x')]),
-        element('p', 'p-cue-context', context || '│'),
-        element('div', 'p-grid-2', [field('第几字后', numberInput(cue.at, value => mutateCue('at', Math.round(value)), `clip-${id}-cue-${index}-at`, { min: 0, max: chars.length })), field('停顿 / 秒', numberInput(cue.pause, value => mutateCue('pause', value), `clip-${id}-cue-${index}-pause`, { min: 0, max: 600, step: 0.1 }))]),
-        field('停顿后表情', selectInput([['', '保持当前表情'], ...(character?.portraitId ? [['__return_default__', '切回默认立绘']] : []), ...expressions.slice(1)], cue.expressionId || '', value => {
-          if (value === '__return_default__') {
-            ctx.commit('切回角色默认立绘', p => {
-              const person = p.characters.find(item => item.id === character.id);
-              let expression = defaultPortraitExpression(person) || person.expressions.find(item => item.name === '默认立绘' && item.assetId === person.portraitId && item.dx === 0 && item.dy === 0 && item.scale === 1);
-              if (!expression) { expression = { id: uid(), name: '默认立绘', assetId: person.portraitId, dx: 0, dy: 0, scale: 1 }; person.expressions.push(expression); }
-              findClip(p, id).cues[index].expressionId = expression.id;
-            });
-          } else mutateCue('expressionId', value);
-          seekCue(id, index);
-        }, `clip-${id}-cue-${index}-expression`)),
-      ]));
-    });
-    body.append(section('停顿与表情切换', [button('在文字光标处插入停顿', addCue, 'pause', 'p-wide'), note('先点击上方文字中的断句位置，再插入停顿。字幕到这里时暂停；停顿结束后切换指定表情并继续。「切回默认立绘」会生成一个可复用的默认表情。'), cues], 'clip-cues'));
-    if (span) body.append(button(`定位这条发言 · ${clock(span.start)}`, () => ctx.seek(span.start), 'locate-fixed', 'p-wide p-subtle'));
-  }
-
-  function seekCue(clipId, index) {
-    const span = timeline(project()).find(item => item.clip.id === clipId);
-    const cue = span?.clip.cues[index];
-    if (!cue) return;
-    ctx.seek(span.start + cueOffset(span.clip, index) + cue.pause);
-  }
-
   function renderRight() {
     ctx.right.classList.add('p-pane'); ctx.right.setAttribute('aria-label', '属性检查器');
     const selection = selected();
@@ -991,78 +790,6 @@ export function createPanels(ctx) {
     else if (layers.length) renderLayerInspector(body, layers);
     else body.append(empty('尚未选择图层或发言', '选择画布上的图层可调整画面。选择时间线中的发言可编辑台词、停顿和表情。', button('管理角色', openCharacters, 'users')));
     ctx.right.replaceChildren(header, body);
-  }
-
-  function openCharacters(selectedId) {
-    if (typeof selectedId === 'string' && project().characters.some(item => item.id === selectedId)) characterId = selectedId;
-    if (!project().characters.some(item => item.id === characterId)) characterId = project().characters[0]?.id || '';
-    modal = 'characters'; addMenu = false; render();
-  }
-
-  function createCharacter() {
-    const character = { id: uid(), name: `新角色 ${project().characters.length + 1}`, portraitId: '', nameplateId: '', expressions: [] };
-    characterId = character.id;
-    ctx.commit('创建角色', p => p.characters.push(character));
-  }
-
-  function characterContent() {
-    const nav = element('div', 'p-character-nav'); nav.dataset.pScroll = 'character-nav';
-    nav.append(button('创建角色', createCharacter, 'plus', 'p-wide'));
-    for (const character of project().characters) {
-      const thumb = createAssetThumbnail(project().assets.find(asset => asset.id === character.portraitId), icon('user'), 'p-character-thumb');
-      const choice = button(character.name || '未命名角色', () => { characterId = character.id; render(); }, thumb, `p-character-choice${characterId === character.id ? ' is-active' : ''}`);
-      choice.setAttribute('aria-pressed', String(characterId === character.id)); nav.append(choice);
-    }
-    const content = element('div', 'p-character-editor'); content.dataset.pScroll = `character-${characterId}`;
-    const character = project().characters.find(item => item.id === characterId);
-    if (!character) { content.append(empty('没有角色', '添加角色后可以为他选立绘和表情。', button('添加角色', createCharacter, 'plus', 'p-primary'))); return element('div', 'p-character-layout', [nav, content]); }
-    const id = character.id;
-    const mutate = (label, action) => ctx.commit(label, p => { const target = p.characters.find(item => item.id === id); if (target) action(target, p); });
-    const portrait = project().assets.find(asset => asset.id === character.portraitId);
-    const preview = createAssetThumbnail(portrait, icon('user', 52), 'p-character-preview');
-    const base = element('div', 'p-character-base', [preview, element('div', 'p-character-basics', [
-      field('角色名称', nameInput(character.name, value => mutate('编辑角色名称', (target, p) => {
-        target.name = value;
-        for (const layer of p.layers) if (layer.roster && villageCharacter(p, layer)?.id === target.id) layer.name = value;
-      }), `character-${id}-name`)),
-      field('默认立绘', assetSelect(character.portraitId, value => mutate('更换角色立绘', (target, p) => setDefaultPortrait(p, target, value)), `character-${id}-portrait`)),
-      field('图片名牌（可选）', assetSelect(character.nameplateId, value => mutate('更换角色名牌', target => { target.nameplateId = value; }), `character-${id}-nameplate`, ['image'], '使用文字名字')),
-    ])]);
-    content.append(base, button('调整基础比例与差分…', () => openPortraitEditor(ctx, id)), note('素材需先在「素材」页导入。图片名牌与文字名字共用「角色名牌」图层的位置和尺寸。'));
-    const expressionHeader = element('div', 'p-expression-heading', [element('strong', '', `表情 · ${character.expressions.length}`), button('添加表情', () => {
-      const assetId = character.portraitId || project().assets.find(item => item.type === 'image')?.id;
-      if (!assetId) { ctx.notify('请先在「素材」中导入至少一张立绘图片。'); return; }
-      mutate('创建角色表情', (target, p) => {
-        const entry = makePortraitExpression(p, assetId, `表情 ${target.expressions.length + 1}`); target.expressions.push(entry);
-        if (!target.portraitId) { target.portraitId = assetId; target.defaultExpressionId = entry.id; }
-      });
-    }, 'plus')]);
-    content.append(expressionHeader);
-    if (!character.expressions.length) content.append(note('默认立绘可直接使用。为生气、惊讶等表情添加差分，并单独校准位置和大小。'));
-    for (const expression of character.expressions) {
-      const eid = expression.id;
-      const update = (property, value) => mutate('编辑角色表情', (target, p) => {
-        const entry = target.expressions.find(item => item.id === eid);
-        if (entry) { entry[property] = value; if (property === 'assetId') entry.framing = autoPortraitFraming(p); }
-      });
-      content.append(element('div', 'p-expression-card', [
-        element('div', 'p-expression-top', [createAssetThumbnail(project().assets.find(asset => asset.id === expression.assetId), icon('user'), 'p-expression-thumb'), field('表情名称', nameInput(expression.name, value => update('name', value), `expression-${eid}-name`)), iconButton(`删除表情 ${expression.name}`, () => mutate('删除角色表情', (target, p) => {
-          target.expressions = target.expressions.filter(item => item.id !== eid);
-          if (target.defaultExpressionId === eid) delete target.defaultExpressionId;
-          for (const clip of p.clips) { if (clip.characterId === id) { if (clip.expressionId === eid) clip.expressionId = ''; for (const cue of clip.cues || []) if (cue.expressionId === eid) cue.expressionId = ''; } }
-        }), 'trash-2', 'p-danger')]),
-        field('表情立绘', assetSelect(expression.assetId, value => update('assetId', value), `expression-${eid}-asset`, ['image'], '', true)),
-        element('div', 'p-grid-3', [field('X 偏移 / px', numberInput(expression.dx ?? 0, value => update('dx', value), `expression-${eid}-dx`)), field('Y 偏移 / px', numberInput(expression.dy ?? 0, value => update('dy', value), `expression-${eid}-dy`)), field('缩放 / %', numberInput((expression.scale ?? 1) * 100, value => update('scale', value / 100), `expression-${eid}-scale`, { min: 1, max: 2000 }))]),
-      ]));
-    }
-    content.append(note('差分偏移和比例叠加在人物基础设置上；缩放围绕底部中心。用「调整基础比例与差分」可拖动并吸附边缘。'),
-      button('删除角色', () => {
-        if (project().clips.some(clip => clip.revealEntries?.some(row => row.characterId === id))) { ctx.notify('角色正在身份揭晓中使用，请先从揭晓名单移除。'); return; }
-        if (project().clips.some(clip => clip.characterId === id)) { ctx.notify('角色正在被发言使用，请先替换这些发言的角色。'); return; }
-        characterId = project().characters.find(item => item.id !== id)?.id || '';
-        ctx.commit('删除角色', p => { p.characters = p.characters.filter(item => item.id !== id); });
-      }, 'trash-2', 'p-danger p-delete-character'));
-    return element('div', 'p-character-layout', [nav, content]);
   }
 
   function prefabContent() {
@@ -1093,7 +820,7 @@ export function createPanels(ctx) {
     }
     modalNode.className = `p-dialog p-dialog-${modal}`;
     modalNode.setAttribute('aria-label', modal === 'characters' ? '角色与表情管理' : '保存画面预制体');
-    modalNode.replaceChildren(element('div', 'p-dialog-header', [element('h2', '', modal === 'characters' ? '角色与表情' : '保存预制体'), iconButton('关闭窗口', () => { modal = ''; render(); }, 'x')]), modal === 'characters' ? characterContent() : prefabContent());
+    modalNode.replaceChildren(element('div', 'p-dialog-header', [element('h2', '', modal === 'characters' ? '角色与表情' : '保存预制体'), iconButton('关闭窗口', () => { modal = ''; render(); }, 'x')]), modal === 'characters' ? characters.content() : prefabContent());
     if (!modalNode.open) modalNode.showModal();
   }
 
@@ -1135,7 +862,7 @@ export function createPanels(ctx) {
     const hidden = layers.every(layer => layer.hidden);
     return [
       ...(layer && ['image', 'video', 'audio'].includes(layer.type) && layer.replyPart !== 'portrait' && !sceneArtField(layer) && !rosterDefinition(project(), layer) ? [{ label: '从电脑替换…', glyph: 'folder', action: () => replaceFile(layer.id) }] : []),
-      ...(['portrait', 'name'].includes(layer?.type) ? [{ label: '编辑角色图片…', glyph: 'portrait', action: () => { characterId = frameAt(project(), ctx.getTime()).character?.id || ''; openCharacters(); } }] : []),
+      ...(['portrait', 'name'].includes(layer?.type) ? [{ label: '编辑角色图片…', glyph: 'portrait', action: openSpeaker }] : []),
       { label: hidden ? '显示所选图层' : '隐藏所选图层', glyph: hidden ? 'eye' : 'eye-off', action: () => ctx.commit('切换图层可见性', p => { for (const layer of p.layers) if (ids.includes(layer.id)) layer.hidden = !hidden; }) },
       { label: '调整叠放顺序', glyph: 'layers', children: [
         { label: '上移一层', glyph: 'arrow-up', action: () => reorderLayers(ids, 1) },

@@ -1,11 +1,14 @@
 import { abort, cancellable, createAudioMixer, SAMPLE_RATE } from './audio-mix.js';
 import { exportFileStem, planExport } from './export-range.js';
 import { validateProject } from './model.js';
+import { uiMessages } from './i18n.js';
 import { createRenderer } from './render.js';
 import { writeAvcColourMetadata } from './avc-colour.js';
 import { createMp4FrameCapture, MP4_VIDEO_COLOUR_SPACE } from './video-colour.js';
 
-export const MP4_QUALITIES = { standard: '标准（文件较小）', high: '高清（推荐）', custom: '自定义' };
+const bitsPerPixel = { standard: 0.1, high: 0.2, custom: null };
+const qualityLabels = uiMessages('zh').export.qualities;
+export const MP4_QUALITIES = Object.fromEntries(Object.keys(bitsPerPixel).map(id => [id, qualityLabels[id]]));
 export const MP4_RESOLUTIONS = {
   original: null,
   '720p': [1280, 720],
@@ -15,18 +18,18 @@ export const MP4_RESOLUTIONS = {
 };
 
 export function mp4VideoSettings(project, { preset = 'high', resolution = 'original', bitrateMbps } = {}) {
-  if (!Object.hasOwn(MP4_QUALITIES, preset)) throw new Error('请选择 MP4 画质。');
+  if (!Object.hasOwn(bitsPerPixel, preset)) throw new Error(uiMessages().export.errors.quality);
   const custom = preset === 'custom';
-  if (custom && !Object.hasOwn(MP4_RESOLUTIONS, resolution)) throw new Error('请选择输出分辨率。');
+  if (custom && !Object.hasOwn(MP4_RESOLUTIONS, resolution)) throw new Error(uiMessages().export.errors.resolution);
   const bounds = custom ? MP4_RESOLUTIONS[resolution] : null;
   const longEdge = Math.max(project.width, project.height), shortEdge = Math.min(project.width, project.height);
   const scale = bounds ? Math.min(bounds[0] / longEdge, bounds[1] / shortEdge) : 1;
   // H.264 needs even dimensions. Pad the raster without changing the project's proportions.
   const width = Math.ceil(project.width * scale / 2 - 1e-9) * 2;
   const height = Math.ceil(project.height * scale / 2 - 1e-9) * 2;
-  const density = preset === 'standard' ? 0.1 : 0.2;
-  const bitrate = custom ? Math.round(bitrateMbps * 1_000_000) : Math.max(1_000_000, Math.round(width * height * project.fps * density));
-  if (!Number.isSafeInteger(bitrate) || bitrate < 100_000) throw new Error('请输入至少 0.1 Mbps 的有效视频码率。');
+  const bitrate = custom ? Math.round(bitrateMbps * 1_000_000)
+    : Math.max(1_000_000, Math.round(width * height * project.fps * bitsPerPixel[preset]));
+  if (!Number.isSafeInteger(bitrate) || bitrate < 100_000) throw new Error(uiMessages().export.errors.bitrate);
   return { width, height, scale, bitrate };
 }
 
@@ -36,17 +39,19 @@ export function canSaveMp4() {
 }
 
 export async function exportMp4(project, onProgress = () => {}, signal, range) {
+  const messages = uiMessages().export;
+  const progressText = messages.progress;
   abort(signal);
   validateProject(project);
   const { project: output, startFrame, endFrame, suffix } = planExport(project, range);
   const frames = endFrame - startFrame, { fps } = output;
-  if (!frames) throw new Error('所选范围没有可导出的视频帧。');
-  if (!canSaveMp4()) throw new Error('当前环境无法将 MP4 直接保存到磁盘，请使用桌面版或新版 Chrome / Edge。');
+  if (!frames) throw new Error(uiMessages().export.errors.noFrames);
+  if (!canSaveMp4()) throw new Error(uiMessages().export.errors.mp4Disk);
   const settings = mp4VideoSettings(output, range?.mp4);
   const { width, height, bitrate } = settings;
   const filename = `${exportFileStem(output.title)}${suffix || ' - 完整版'}.mp4`;
   const handle = await globalThis.showSaveFilePicker({ suggestedName: filename,
-    types: [{ description: 'MP4 视频', accept: { 'video/mp4': ['.mp4'] } }] });
+    types: [{ description: messages.mp4FileType, accept: { 'video/mp4': ['.mp4'] } }] });
   abort(signal);
 
   const { AudioBufferSource, Mp4OutputFormat, Output, Quality, StreamTarget, VideoSample, VideoSampleSource, canEncodeAudio, canEncodeVideo } =
@@ -58,12 +63,12 @@ export async function exportMp4(project, onProgress = () => {}, signal, range) {
   const audioBitrate = 192_000;
   let progress = 0;
   const mixer = createAudioMixer(output, startFrame / fps, Math.round(frames * SAMPLE_RATE / fps), signal,
-    asset => onProgress(progress, `读取音频 ${asset.name}`));
+    asset => onProgress(progress, progressText.readAudio(asset.name)));
   if (!await canEncodeVideo('avc', { width, height, quality, frameRate: fps })) {
-    throw new Error('当前设备无法按所选设置编码 MP4。请降低分辨率或码率后重试。');
+    throw new Error(uiMessages().export.errors.mp4Codec);
   }
   if (mixer && !await canEncodeAudio('aac', { numberOfChannels: 2, sampleRate: SAMPLE_RATE, bitrate: audioBitrate })) {
-    throw new Error('当前环境无法编码 AAC 音频，请使用支持 AAC 编码的 Chrome / Edge。');
+    throw new Error(uiMessages().export.errors.aac);
   }
   abort(signal);
   const canvas = document.createElement('canvas');
@@ -112,16 +117,16 @@ export async function exportMp4(project, onProgress = () => {}, signal, range) {
         }
       }
       progress = 0.99 * last / frames;
-      onProgress(progress, `编码 MP4 ${last}/${frames} 帧`);
+      onProgress(progress, progressText.mp4Frames(last, frames));
       await new Promise(resolve => setTimeout(resolve, 0));
     }
     abort(signal);
-    onProgress(0.99, '正在完成 MP4 文件…');
+    onProgress(0.99, progressText.mp4Finishing);
     await movie.finalize();
     abort(signal);
     await stream.close();
     saved = true;
-    onProgress(1, 'MP4 视频已保存。');
+    onProgress(1, progressText.mp4Saved);
     return { filename: handle.name || filename };
   } finally {
     renderer.dispose();

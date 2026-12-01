@@ -1,3 +1,5 @@
+import { uiMessages } from './i18n.js';
+
 export const MP4_VIDEO_COLOUR_SPACE = Object.freeze({
   primaries: 'bt709',
   transfer: 'iec61966-2-1',
@@ -48,7 +50,7 @@ export function rgbaToLimitedNv12(rgba, width, height, output) {
 export function createMp4FrameCapture(canvas) {
   const { width, height } = canvas;
   const context = canvas.getContext('2d', { alpha: false, colorSpace: 'srgb', willReadFrequently: true });
-  if (!context) throw new Error('无法读取 MP4 导出画布。');
+  if (!context) throw new Error(uiMessages().export.errors.mp4Canvas);
   const data = new Uint8Array(width * height * 3 / 2);
   return (timestamp, duration) => {
     rgbaToLimitedNv12(context.getImageData(0, 0, width, height).data, width, height, data);

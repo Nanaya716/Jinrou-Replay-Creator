@@ -1,4 +1,4 @@
-import { stageLayers } from './model.js';
+import { stageLayers } from './stage-layers.js';
 
 export const NIGHT_PARTS = ['base', 'moon', 'line', 'body', 'victim', 'investigation', 'leftText', 'rightText', 'leftPortrait', 'rightPortrait'];
 

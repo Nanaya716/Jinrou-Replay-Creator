@@ -1,16 +1,25 @@
 import { duration, isLockedStage, pruneOrganization, timeline } from './model.js';
 import { sceneryChannel } from './scenery.js';
+import { uiMessages } from './i18n.js';
 
 export const exportFileStem = value => String(value).replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_').slice(0, 90) || 'Replay';
+
+export function exportView(range) {
+  if (range?.includeShared === false) return range?.includeWolves === false ? 'public' : 'wolves';
+  return range?.includeWolves === false ? 'shared' : 'full';
+}
+
+// The saved filename and interchange package use the established Chinese view names.
+const viewNames = { full: '完整版', shared: '共有视角', wolves: '人狼视角', public: '公开版' };
 
 export function planExport(project, range) {
   const entries = timeline(project);
   const first = range?.firstClipId ? entries.findIndex(entry => entry.clip.id === range.firstClipId) : 0;
   const last = range?.lastClipId ? entries.findIndex(entry => entry.clip.id === range.lastClipId) : entries.length - 1;
-  if (range?.firstClipId && first < 0 || range?.lastClipId && last < 0) throw new Error('导出范围中的片段已不存在，请重新选择。');
-  if (first > last && entries.length) throw new Error('导出终点必须在起点片段之后。');
+  if (range?.firstClipId && first < 0 || range?.lastClipId && last < 0) throw new Error(uiMessages().export.errors.missingClip);
+  if (first > last && entries.length) throw new Error(uiMessages().export.errors.reverseRange);
   const keep = { normal: true, shared: range?.includeShared !== false, wolves: range?.includeWolves !== false };
-  const label = keep.shared ? (keep.wolves ? '完整版' : '共有视角') : (keep.wolves ? '人狼视角' : '公开版');
+  const label = viewNames[exportView(range)];
   let channel = 'normal';
   let totalOmitted = 0;
   const omitted = entries.filter(({ clip }, index) => {

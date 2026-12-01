@@ -1,4 +1,5 @@
 import { validateProject } from './model.js';
+import { uiMessages } from './i18n.js';
 import { createRenderer } from './render.js';
 import { exportFileStem, planExport } from './export-range.js';
 import { abort, cancellable, createAudioMixer, MAX_AUDIO_BYTES, SAMPLE_RATE } from './audio-mix.js';
@@ -34,13 +35,13 @@ function streamHeader(type, handler, scale, rate, length, buffer, sampleSize, wi
 
 // Frames and PCM are already encoded; keeping them as Blob parts avoids a second full video buffer.
 export function buildAvi({ width, height, fps, frames, pcm = null }) {
-  for (const value of [width, height, fps]) if (!Number.isInteger(value) || value < 1) throw new Error('AVI 尺寸和帧率无效。');
-  if (width > 7680 || height > 7680 || width * height > AVI_LIMITS.pixels || fps > 120) throw new Error('AVI 分辨率或帧率超出上限。');
-  if (!Array.isArray(frames) || !frames.length || frames.length > AVI_LIMITS.frames) throw new Error('AVI 帧数应为 1 至 18000，请分段导出。');
+  for (const value of [width, height, fps]) if (!Number.isInteger(value) || value < 1) throw new Error(uiMessages().export.errors.aviDimensions);
+  if (width > 7680 || height > 7680 || width * height > AVI_LIMITS.pixels || fps > 120) throw new Error(uiMessages().export.errors.aviResolution);
+  if (!Array.isArray(frames) || !frames.length || frames.length > AVI_LIMITS.frames) throw new Error(uiMessages().export.errors.aviFrameCount);
   const samples = Math.round(frames.length * SAMPLE_RATE / fps);
-  if (pcm !== null && (!(pcm instanceof Uint8Array) || pcm.byteLength !== samples * BLOCK_ALIGN || pcm.byteLength > AVI_LIMITS.audioBytes)) throw new Error('AVI PCM 数据长度无效或超过 128 MB 上限。');
+  if (pcm !== null && (!(pcm instanceof Uint8Array) || pcm.byteLength !== samples * BLOCK_ALIGN || pcm.byteLength > AVI_LIMITS.audioBytes)) throw new Error(uiMessages().export.errors.aviPcm);
   const sizes = frames.map(frame => frame instanceof Blob ? frame.size : frame instanceof Uint8Array ? frame.byteLength : 0);
-  if (sizes.some(size => !size)) throw new Error('AVI 含有空的视频帧。');
+  if (sizes.some(size => !size)) throw new Error(uiMessages().export.errors.aviEmptyFrame);
   const maxFrame = Math.max(...sizes);
   const maxAudio = pcm ? Math.ceil(SAMPLE_RATE / fps) * BLOCK_ALIGN : 0;
   const main = new Uint8Array(56), mainView = new DataView(main.buffer);
@@ -74,16 +75,17 @@ export function buildAvi({ width, height, fps, frames, pcm = null }) {
   }
   const parts = [...headers, ...list('movi', movie), ...chunk('idx1', index)];
   const size = 12 + parts.reduce((sum, part) => sum + (part.byteLength ?? part.size), 0);
-  if (size > AVI_LIMITS.bytes) throw new Error('AVI 超过 512 MB 上限，请分段导出或降低分辨率。');
+  if (size > AVI_LIMITS.bytes) throw new Error(uiMessages().export.errors.aviSize);
   const riff = new Uint8Array(12), riffView = new DataView(riff.buffer);
   fourcc(riffView, 0, 'RIFF'); riffView.setUint32(4, size - 8, true); fourcc(riffView, 8, 'AVI ');
   return new Blob([riff, ...parts], { type: 'video/x-msvideo' });
 }
 
 async function mixAudio(project, samples, onProgress, signal, offset) {
-  const mixer = createAudioMixer(project, offset, samples, signal, asset => onProgress(0, `读取音频：${asset.name}`));
+  const progressText = uiMessages().export.progress;
+  const mixer = createAudioMixer(project, offset, samples, signal, asset => onProgress(0, progressText.readAviAudio(asset.name)));
   if (!mixer) return null;
-  if (samples * BLOCK_ALIGN > AVI_LIMITS.audioBytes) throw new Error('AVI 音频超过 128 MB 上限，请分段导出。');
+  if (samples * BLOCK_ALIGN > AVI_LIMITS.audioBytes) throw new Error(uiMessages().export.errors.aviAudioSize);
   let pcm, view;
   const blockSamples = SAMPLE_RATE * 4;
   for (let first = 0; first < samples; first += blockSamples) {
@@ -100,20 +102,21 @@ async function mixAudio(project, samples, onProgress, signal, offset) {
       view.setInt16((first + i) * BLOCK_ALIGN, Math.round(a * (a < 0 ? 32768 : 32767)), true);
       view.setInt16((first + i) * BLOCK_ALIGN + 2, Math.round(b * (b < 0 ? 32768 : 32767)), true);
     }
-    onProgress(0.1 * (first + count) / samples, `离线混音 ${((first + count) / SAMPLE_RATE).toFixed(1)} 秒`);
+    onProgress(0.1 * (first + count) / samples, progressText.aviMix(((first + count) / SAMPLE_RATE).toFixed(1)));
   }
   return pcm ?? null;
 }
 
 export async function exportAvi(project, onProgress = () => {}, signal, range) {
+  const progressText = uiMessages().export.progress;
   abort(signal); validateProject(project);
   const { project: output, startFrame, endFrame, suffix } = planExport(project, range);
   project = output;
   const frames = endFrame - startFrame;
-  if (!frames) throw new Error('所选范围没有可导出的视频帧。');
-  if (frames > AVI_LIMITS.frames) throw new Error('AVI 最多支持 18000 帧，请分段导出。');
-  if (project.width * project.height > AVI_LIMITS.pixels) throw new Error('AVI 画布最多支持 1677 万像素，请降低分辨率。');
-  onProgress(0, '准备离线 AVI 导出…');
+  if (!frames) throw new Error(uiMessages().export.errors.noFrames);
+  if (frames > AVI_LIMITS.frames) throw new Error(uiMessages().export.errors.aviFrames);
+  if (project.width * project.height > AVI_LIMITS.pixels) throw new Error(uiMessages().export.errors.aviCanvas);
+  onProgress(0, progressText.aviPrepare);
   const pcm = await mixAudio(project, Math.round(frames * SAMPLE_RATE / project.fps), onProgress, signal, startFrame / project.fps);
   abort(signal);
   const canvas = document.createElement('canvas'), renderer = createRenderer(canvas), encoded = [];
@@ -126,22 +129,22 @@ export async function exportAvi(project, onProgress = () => {}, signal, range) {
       abort(signal);
       await cancellable(renderer.draw(project, (startFrame + frame) / project.fps), signal);
       abort(signal);
-      const jpeg = await cancellable(new Promise((resolve, reject) => canvas.toBlob(blob => blob?.type === 'image/jpeg' ? resolve(blob) : reject(new Error('浏览器无法编码 JPEG 视频帧。')), 'image/jpeg', 0.9)), signal);
+      const jpeg = await cancellable(new Promise((resolve, reject) => canvas.toBlob(blob => blob?.type === 'image/jpeg' ? resolve(blob) : reject(new Error(uiMessages().export.errors.jpeg)), 'image/jpeg', 0.9)), signal);
       abort(signal);
       bytes += padded(jpeg.size) + 24 + (pcm ? 24 : 0);
-      if (bytes + 1024 > AVI_LIMITS.bytes) throw new Error('AVI 超过 512 MB 上限，请分段导出或降低分辨率。');
+      if (bytes + 1024 > AVI_LIMITS.bytes) throw new Error(uiMessages().export.errors.aviSize);
       encoded.push(jpeg);
-      onProgress(0.1 + 0.87 * (frame + 1) / frames, `渲染 AVI 帧 ${frame + 1}/${frames}`);
+      onProgress(0.1 + 0.87 * (frame + 1) / frames, progressText.aviFrames(frame + 1, frames));
       // Yield even for tiny/static canvases so the Cancel button remains responsive.
       await cancellable(new Promise(resolve => setTimeout(resolve, 0)), signal);
     }
-    abort(signal); onProgress(0.98, '生成 AVI 索引…');
+    abort(signal); onProgress(0.98, progressText.aviIndex);
     const blob = buildAvi({ width: project.width, height: project.height, fps: project.fps, frames: encoded, pcm });
     abort(signal);
     const filename = `${exportFileStem(project.title)}${suffix}.avi`, url = URL.createObjectURL(blob);
     const anchor = document.createElement('a'); anchor.href = url; anchor.download = filename; anchor.click();
     const timer = setTimeout(() => URL.revokeObjectURL(url), 60000); timer.unref?.();
-    onProgress(1, 'AVI 视频已导出。');
+    onProgress(1, progressText.aviSaved);
     return { filename, blob };
   } finally { signal?.removeEventListener('abort', cancelRender); renderer.dispose(); }
 }
