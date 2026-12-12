@@ -2,7 +2,7 @@ import { duration, isLockedStage, pruneOrganization, timeline } from './model.js
 import { sceneryChannel } from './scenery.js';
 import { uiMessages } from './i18n.js';
 
-export const exportFileStem = value => String(value).replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_').slice(0, 90) || 'Replay';
+export { exportFileStem } from './media/encoding.js';
 
 export function exportView(range) {
   if (range?.includeShared === false) return range?.includeWolves === false ? 'public' : 'wolves';

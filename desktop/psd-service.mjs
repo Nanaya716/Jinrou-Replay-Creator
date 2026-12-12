@@ -75,7 +75,7 @@ export async function handlePsdImport(req, res, root) {
     if (input.subarray(0, 6).toString('hex') !== '384250530001') { json(400, { error: '请选择PSD文件；当前不支持PSB大文档。' }); return; }
     const output = await new Promise((resolve, reject) => {
       const args = ['-B', '-I', '-S', path.join(root, 'desktop', 'psd-import.py')];
-      if (req.headers['x-replay-import-scope'] !== 'reply') args.push('--render-text');
+      if (!['reply','roster'].includes(req.headers['x-replay-import-scope'])) args.push('--render-text');
       child = spawn(python, args, { cwd: root, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
       let bytes = 0, errorText = '', settled = false; const received = [];
       const fail = error => { if (!settled) { settled = true; child.kill(); reject(error); } };

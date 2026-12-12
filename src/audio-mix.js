@@ -3,20 +3,8 @@ import { audioSpans } from './media/audio-spans.js';
 import { audioLevelPoints, audioSourceTime } from './audio.js';
 import { uiMessages } from './i18n.js';
 
-export const SAMPLE_RATE = 48000;
-export const MAX_AUDIO_BYTES = 128 * 1024 * 1024;
-export const abort = signal => { if (signal?.aborted) throw new DOMException(uiMessages().export.cancelled, 'AbortError'); };
-
-export function cancellable(promise, signal) {
-  if (!signal) return promise;
-  return new Promise((resolve, reject) => {
-    const cancel = () => { cleanup(); reject(new DOMException(uiMessages().export.cancelled, 'AbortError')); };
-    const cleanup = () => signal.removeEventListener('abort', cancel);
-    signal.addEventListener('abort', cancel, { once: true });
-    Promise.resolve(promise).then(value => { cleanup(); resolve(value); }, error => { cleanup(); reject(error); });
-    if (signal.aborted) cancel();
-  });
-}
+import { SAMPLE_RATE, MAX_AUDIO_BYTES, abort, cancellable } from './media/encoding.js';
+export { SAMPLE_RATE, MAX_AUDIO_BYTES, abort, cancellable };
 
 // Only a complete ISO BMFF track table proves silence; unknown containers must never silently lose audio.
 export function isSilentMp4(buffer) {

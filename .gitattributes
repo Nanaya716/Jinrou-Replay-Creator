@@ -22,3 +22,6 @@
 *.avi binary
 *.wav binary
 *.mp3 binary
+
+# Keep the verbatim font license, including its original spaces.
+templates/default-skin/assets/fonts/LXGWWenKai-OFL.txt -whitespace

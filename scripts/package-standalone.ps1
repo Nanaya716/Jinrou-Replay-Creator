@@ -31,7 +31,11 @@ if ($KeepExistingHost) {
 $files = [ordered]@{}
 $files['THIRD-PARTY-NOTICES.txt'] = Join-Path $projectRoot 'THIRD-PARTY-NOTICES.txt'
 $files['templates/人狼演出模板.psd'] = Join-Path $projectRoot 'templates/人狼演出模板.psd'
-foreach ($file in @('index.html', 'package.json', 'server.mjs', 'desktop/server.mjs', 'desktop/psd-service.mjs', 'desktop/media-vault.mjs', 'desktop/psd-import.py', 'desktop/psd_text_variants.py', 'desktop/render-text-variants.jsx', 'docs/操作手册.html', 'docs/AI接入.md', 'assets/brand/replay-studio.png', 'assets/brand/replay-studio.ico')) {
+Get-ChildItem -LiteralPath (Join-Path $projectRoot 'templates/default-skin') -File -Recurse | ForEach-Object {
+  $relative = $_.FullName.Substring($projectRoot.Length + 1).Replace('\', '/')
+  $files[$relative] = $_.FullName
+}
+foreach ($file in @('index.html', 'package.json', 'server.mjs', 'desktop/server.mjs', 'desktop/studio-projects.mjs', 'desktop/psd-service.mjs', 'desktop/media-vault.mjs', 'desktop/psd-import.py', 'desktop/psd_text_variants.py', 'desktop/render-text-variants.jsx', 'docs/操作手册.html', 'docs/AI接入.md', 'assets/brand/replay-studio.png', 'assets/brand/replay-studio.ico')) {
   $files[$file] = Join-Path $projectRoot $file
 }
 Get-ChildItem -LiteralPath (Join-Path $projectRoot 'docs/images') -File -Filter '*.webp' | ForEach-Object {
@@ -43,6 +47,9 @@ Get-ChildItem -LiteralPath (Join-Path $projectRoot 'automation') -File -Filter '
 Get-ChildItem -LiteralPath (Join-Path $projectRoot 'desktop/vendor') -File | Where-Object {
   $_.Extension -in '.dll', '.txt'
 } | ForEach-Object { $files['desktop/vendor/' + $_.Name] = $_.FullName }
+Get-ChildItem -LiteralPath (Join-Path $projectRoot 'studio') -File | Where-Object { $_.Extension -in '.js', '.html', '.css' } | ForEach-Object {
+  $files['studio/' + $_.Name] = $_.FullName
+}
 Get-ChildItem -LiteralPath (Join-Path $projectRoot 'src') -File -Recurse | ForEach-Object {
   $relative = $_.FullName.Substring($projectRoot.Length + 1).Replace('\', '/')
   if ($_.Extension -in '.js', '.css' -or $relative.StartsWith('src/vendor/')) {

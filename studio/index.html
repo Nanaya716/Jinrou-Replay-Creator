@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>人狼 Replay Studio</title>
+  <link rel="shortcut icon" href="/assets/brand/replay-studio.png">
+  <link rel="stylesheet" href="/studio/studio.css">
+  <link rel="stylesheet" href="/src/window-chrome.css">
+</head>
+<body>
+  <header id="mast" class="topbar">
+    <button data-action="projects" class="brand" title="工程管理"><svg viewBox="0 0 38 38" fill="currentColor" aria-hidden="true"><path d="m2 3 10 7-6 7zm34 0L26 10l6 7zM7 19l7-9h10l7 9-12 16zM3 16l8 13-9-6zm32 0 1 7-9 6z" fill-rule="evenodd"/><path d="m9 17 8 4-1 3-5-3zm20 0-2 4-5 3-1-3zm-13 10h6l-3 4z" fill="#17191e"/></svg><span>人狼 <b>Replay</b></span></button>
+    <span class="divider"></span>
+    <button class="name" data-action="projects" title="打开、新建与管理工程"><strong id="projectTitle">本地工程</strong><i data-icon="down"></i></button>
+    <div class="tools">
+      <button data-action="undo" title="撤销  ⌘Z"><i data-icon="undo"></i></button>
+      <button data-action="redo" title="重做  ⇧⌘Z"><i data-icon="redo"></i></button>
+    </div>
+    <div class="spacer"></div>
+    <button id="saved" data-action="save" title="保存到本地工作区  ⌘S">正在打开…</button>
+    <button data-action="help" title="使用指南与快捷键"><i data-icon="help"></i></button>
+    <span class="divider"></span>
+    <button class="outline" data-action="import"><i data-icon="import"></i><span>导入剧本</span></button>
+    <button class="primary" data-action="export"><i data-icon="share"></i><span>导出</span></button>
+      <div id="window-controls" role="group" aria-label="窗口控制" hidden>
+        <button type="button" data-window-command="minimize" aria-label="最小化" title="最小化"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10"/></svg></button>
+        <button type="button" data-window-command="toggle-maximize" aria-label="最大化" title="最大化">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path class="maximize-glyph" d="M3.5 3.5h9v9h-9z"/><path class="restore-glyph" d="M5.5 3.5h7v7m-9-5h7v7h-7z"/></svg>
+        </button>
+        <button type="button" data-window-command="close" aria-label="关闭窗口" title="关闭窗口"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8"/></svg></button>
+      </div>
+  </header>
+  <main id="studio">
+    <aside id="sidebar">
+      <div class="panel-head">
+        <div class="tabs" id="sideTabs">
+          <button data-action="script" class="active">剧本 <small id="clipCount"></small></button>
+          <button data-action="cast">角色 <small id="castCount"></small></button>
+        </div>
+        <button id="sideAdd" data-action="add" title="插入片段"><i data-icon="plus"></i></button>
+      </div>
+      <div id="filters">
+        <label class="search"><i data-icon="search"></i><input type="search" id="query" placeholder="搜索台词、角色、CO" aria-label="搜索"><kbd>⌘F</kbd></label>
+        <div class="inline" id="phaseRow"><select id="phase" aria-label="跳转到章节"></select>
+          <button data-action="bulk" title="批量处理搜索结果，或用 Shift 点击两行"><i data-icon="edit"></i>批量</button></div>
+      </div>
+      <div id="list" class="scroll"></div>
+      <div id="sideFoot"></div>
+    </aside>
+    <section id="center">
+      <div id="monitor">
+        <div class="bar">
+          <button id="toggleList" data-action="toggle-list" title="显示或收起剧本"><i data-icon="panel"></i></button>
+          <span class="preview-title">预览</span>
+          <span class="spacer"></span>
+          <div class="segmented" id="views" aria-label="成片视点">
+            <button data-view="all">全部</button>
+            <button data-view="public">公开</button>
+            <button data-view="shared">共有者</button>
+            <button data-view="wolf">人狼</button>
+          </div>
+          <span class="spacer"></span>
+          <button data-action="focus-preview" id="cinema" title="专注预览  V" aria-pressed="false"><i data-icon="cinema"></i></button>
+          <button data-action="fullscreen" title="全屏预览  F"><i data-icon="expand"></i></button>
+          <button data-action="toggle-inspector" id="toggleInspector" title="显示或收起属性"><i data-icon="sliders"></i></button>
+        </div>
+        <div class="screen">
+          <canvas id="canvas" width="1920" height="1080" aria-label="当前片段画面" tabindex="0"></canvas>
+          <div id="stageLoading" role="status">正在准备画面…</div>
+          <div id="empty" hidden></div>
+          <div id="mediaWarning" hidden role="status"></div>
+        </div>
+        <div id="playbar">
+          <div id="timeline"><div id="strip"></div><div id="played"></div><div id="needle"></div><span id="hoverTime" hidden></span>
+            <input type="range" min="0" max="0" step="1" value="0" id="seek" aria-label="时间线">
+          </div>
+          <div id="transport">
+            <div class="clock"><span id="now">00:00</span><b>/</b><span id="total">00:00</span></div>
+            <div class="play-buttons">
+              <button data-action="prev" title="上一段  ↑"><i data-icon="prev"></i></button>
+              <button data-action="play" id="play" title="播放 / 暂停  空格"><i data-icon="play"></i></button>
+              <button data-action="next" title="下一段  ↓"><i data-icon="next"></i></button>
+            </div>
+            <div class="play-options">
+              <select id="scale" title="时间线范围" aria-label="时间线范围"><option value="0">全局</option><option value="120">2 分钟</option><option value="30">30 秒</option><option value="10">10 秒</option></select>
+              <button data-action="loop" title="循环当前片段" aria-pressed="false"><i data-icon="loop"></i></button>
+              <select id="rate" aria-label="预览倍速"><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div id="grip" role="separator" aria-label="拖动调整台词区高度，双击重置" title="拖动调整台词区高度，双击重置" tabindex="0"></div>
+      <section id="composer"></section>
+    </section>
+    <aside id="inspector">
+      <div class="panel-head">
+        <div class="tabs"><button data-action="shot" class="active">片段</button><button data-action="style">全局设置</button></div>
+        <button data-action="check" title="成片检查"><i data-icon="checklist"></i></button>
+      </div>
+      <div id="properties" class="scroll"></div>
+    </aside>
+  </main>
+  <dialog id="dialog" aria-labelledby="dialogTitle"></dialog>
+  <div id="toast" role="status" hidden></div>
+  <script type="module" src="/src/window-chrome.js"></script>
+  <script type="module" src="/studio/app.js"></script>
+</body>
+</html>

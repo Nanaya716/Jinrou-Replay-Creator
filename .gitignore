@@ -8,7 +8,7 @@ dist/
 # 桌面端运行缓存与诊断数据
 .desktop-data/
 
-# 旧版软件可能在仓库根目录留下素材。公开源码只携带品牌图标。
+# 根目录仅跟踪品牌图标。内置 PSD 素材和字体位于 templates/default-skin/。
 /assets/*
 !/assets/brand/
 /gnosia村素材/
@@ -18,6 +18,11 @@ replays/
 工程/
 导出/
 *.jinrou.json
+*.jinrou.zip
+/*.app/
+/*.mp4
+/*.avi
+/*.srt
 *.json.ai.lock
 .*.ai.tmp
 

@@ -11,10 +11,23 @@ const load = name => import(pathToFileURL(local(name)).href);
 const manifest = JSON.parse(await readFile(local('distribution.json'), 'utf8'));
 const { createServer } = await load('server.mjs');
 const { EXAMPLE_TEMPLATE, WORKSPACE_TEMPLATE } = await load('src/media/psd-templates.js');
+const { typefaces } = await load('src/fonts.js');
+const { defaultSkin } = await load('studio/default-skin.js');
+const defaultPaths = new Set([
+  ...defaultSkin.assets.map(asset => asset.src),
+  ...[typefaces.wenkai.file, typefaces.wenkai.bold].map(file => `assets/fonts/${file}`),
+]);
+const allowedTemplateMedia = new Set([...defaultPaths, 'assets/fonts/LXGWWenKai-OFL.txt']
+  .map(name => 'templates/default-skin/' + name));
 assert.equal(path.resolve(process.execPath), local('runtime/node.exe'), 'Run this check with the distributed runtime');
-assert(!manifest.files.some(({ path: name }) => name !== EXAMPLE_TEMPLATE && (
+assert(!manifest.files.some(({ path: name }) => name !== EXAMPLE_TEMPLATE && !allowedTemplateMedia.has(name) && (
   /^(Workspace|replays|\.desktop-data)\//i.test(name) || /\.(psd|psb|jinrou\.json|ttf)$/i.test(name) ||
-  (name.startsWith('assets/') && !name.startsWith('assets/brand/')))));
+  name.startsWith('templates/default-skin/') || (name.startsWith('assets/') && !name.startsWith('assets/brand/')))));
+const manifestPaths = new Set(manifest.files.map(file => file.path));
+for (const name of allowedTemplateMedia) {
+  assert(manifestPaths.has(name), name);
+  await access(local(name));
+}
 const bundledPsd = manifest.files.find(file => file.path === EXAMPLE_TEMPLATE);
 assert.ok(bundledPsd, 'The distribution must include the example PSD');
 const { createVillageProject } = await load('src/village-kit.js');
@@ -30,6 +43,10 @@ await access(local('runtime/python/python.exe'));
 await access(local('runtime/psd_vendor/psd_tools/__init__.py'));
 await access(local('assets/brand/replay-studio.ico'));
 const required = new Set(['index.html', 'docs/操作手册.html', 'assets/brand/replay-studio.png']);
+for (const file of await readdir(local('studio'))) {
+  if (/\.(?:js|css|html)$/.test(file)) required.add('studio/' + file);
+}
+for (const file of ['studio/index.html','studio/app.js','studio/studio.css','studio/engine.js']) required.add(file);
 const html = await readFile(local('index.html'), 'utf8');
 for (const match of html.matchAll(/(?:src|href)="\/(src\/[^"?#]+)"/g)) required.add(match[1]);
 const help = await readFile(local('docs/操作手册.html'), 'utf8');
@@ -50,6 +67,7 @@ await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 try {
   const base = 'http://127.0.0.1:' + server.address().port + '/';
   for (const filename of required) assert.equal((await fetch(base + filename, { method: 'HEAD' })).status, 200, filename);
+  for (const name of defaultPaths) assert.equal((await fetch(base + name, { method: 'HEAD' })).status, 200, name);
   assert.equal((await fetch(base + 'distribution.json')).status, 404);
   assert.equal((await fetch(base + 'runtime/node.exe')).status, 404);
   assert.equal((await fetch(base + 'desktop/psd-import.py')).status, 404);

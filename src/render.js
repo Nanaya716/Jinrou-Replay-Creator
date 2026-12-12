@@ -272,7 +272,7 @@ export function createRenderer(canvas, outputSize) {
   async function render(project, time, options = {}, isStale = null) {
     if (disposed) throw new Error('画布已关闭。');
     fonts.sync(project);
-    const frame = frameAt(project, time);
+    const frame = options.frame ?? frameAt(project, time);
     // A paused segment editor can inspect its chosen portrait independently of the
     // caption/timeline position. Playback and exports continue to use frameAt.
     if (options.previewPortrait && frame.clip?.id === options.previewPortrait.clipId && !isSceneClip(frame.clip)) {

@@ -52,8 +52,19 @@ export function createMp4FrameCapture(canvas) {
   const context = canvas.getContext('2d', { alpha: false, colorSpace: 'srgb', willReadFrequently: true });
   if (!context) throw new Error(uiMessages().export.errors.mp4Canvas);
   const data = new Uint8Array(width * height * 3 / 2);
-  return (timestamp, duration) => {
-    rgbaToLimitedNv12(context.getImageData(0, 0, width, height).data, width, height, data);
+  let captured = false, band;
+  return (timestamp, duration, unchanged = false, stableTop = 0) => {
+    if (!captured || (!unchanged && (!stableTop || stableTop >= height || stableTop % 2 !== 0))) {
+      rgbaToLimitedNv12(context.getImageData(0, 0, width, height).data, width, height, data);
+    } else if (!unchanged) {
+      // Preserve the exact NV12 representation of the unmodified area (Y and UV have different strides in rows).
+      const rows = height - stableTop, pixels = width * rows;
+      if (band?.length !== pixels * 1.5) band = new Uint8Array(pixels * 1.5);
+      rgbaToLimitedNv12(context.getImageData(0, stableTop, width, rows).data, width, rows, band);
+      data.set(band.subarray(0,pixels), stableTop*width);
+      data.set(band.subarray(pixels), width*height + stableTop*width/2);
+    }
+    captured = true;
     const start = Math.round(timestamp * 1_000_000), end = Math.round((timestamp + duration) * 1_000_000);
     return new VideoFrame(data, {
       format: 'NV12', codedWidth: width, codedHeight: height,

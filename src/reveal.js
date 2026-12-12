@@ -34,7 +34,7 @@ export function revealLayers(project, clip) {
   const layer = (part, name, type, box) => ({ id: `stage:${clip.id}:${part}`, name, clipId: clip.id, type, ...box, opacity: 1, hidden: false });
   const box = (left, top, w, h) => ({ x: x + left * scale, y: y + top * scale, w: w * scale, h: h * scale });
   const base = { ...layer('base', '揭晓黑底', 'text', { x: 0, y: 0, w: project.width, h: project.height }), background: '#000000' };
-  const intro = { ...layer('intro', '役职公布', 'text', revealTitleStyle(project, clip)), text: '役职公布', verticalAlign: 'middle', stageOpacity: true };
+  const intro = { ...layer('intro', '役职公布', 'text', revealTitleStyle(project, clip)), text: clip.revealIntroText ?? '役职公布', verticalAlign: 'middle', stageOpacity: true };
   const centered = { color: white, fontFamily: 'wenkai', textAlign: 'center', verticalAlign: 'middle', textFit: 'shrink', stageOpacity: true };
   const text = [
     ['name', '揭晓姓名', 325, 90, 57], ['job', '揭晓职业', 520, 207, 174],

@@ -1,5 +1,42 @@
 # 人狼 Replay Studio
 
+将月下人狼的文字对局做成日式人狼 REPLAY。用一份剧本调整对白、停顿、立绘和投票，再分别预览公开、共有者、人狼或全部频道。可一次导出共有者版和人狼版 MP4 及各自的 SRT 字幕。
+
+**[制作指南](docs/新版工作台.md) · [剧本导入格式](docs/剧本导入.md) · [维护与验证](docs/维护手册.md)**
+
+## 快速开始
+
+安装 Node.js 20 或更高版本。项目使用原生 ES 模块，启动前无需安装 npm 依赖。
+
+```sh
+git clone https://github.com/Nanaya716/Jinrou-Replay-Creator.git
+cd Jinrou-Replay-Creator
+npm start
+```
+
+用桌面 Chrome 打开 [本地工作台](http://127.0.0.1:4173/)。服务只监听本机。点击左上角工程名可以新建工程、打开 JSON 或 ZIP，也可进入[旧版工作台](http://127.0.0.1:4173/index.html)。
+
+新工程直接使用[原版 PSD 模板](templates/人狼演出模板.psd)的木纹框、左侧名单、立绘区、右侧笔记板和底部全宽对白框。默认布景和字体可离线使用。只有导入其他 PSD 文件时才需要安装 Python 解析依赖。
+
+| 想做的事 | 操作 |
+| --- | --- |
+| 试剪 4984 村 | 在 Git 仓库中运行 `npm run sample`，再从工程菜单打开 15 人示例。素材来自[独立示例分支](https://github.com/Nanaya716/Jinrou-Replay-Creator/tree/codex/example-15-player)，不会覆盖内容不同的本地文件。 |
+| 制作自己的对局 | 新建工程，点「导入剧本」。可先填入内置短示例，核对各频道，再换成自己的日志。 |
+| 在 Mac 上启动 | 安装 Xcode 命令行工具后运行 `npm run app:mac`，双击 `dist/人狼 Replay Studio.app`。启动器使用本机 Node 和此仓库，移动仓库后请重新打包。 |
+| 备份或换电脑 | 自动保存位于 `Workspace/projects/`。工程菜单可打包含全部频道和媒体的 ZIP，单独的 JSON 只记录相对路径。 |
+| 使用旧工程 | 新版可将 v1 JSON 作为副本导入。AVI、Premiere 分层包及 v1 CLI / MCP 仍由旧版提供。 |
+
+## 验证
+
+在仓库根目录运行 `npm test`。恢复示例后，以下两条命令可检查时间轴和成片排版。
+
+```sh
+npm run verify
+npm run verify:frames
+```
+
+第一条检查素材、字幕隔离、存活人数和每个片段的帧边界。第二条逐帧比较四种视点在原版和新版中的可见图层，包括出字、表情、投票和身份揭晓。
+
 ## 环境
 
 | 用途 | 所需环境 |
@@ -17,7 +54,7 @@
 | 命令 | 用途 |
 | --- | --- |
 | `npm start` | 启动开发服务，默认地址为 `http://127.0.0.1:4173`。 |
-| `python -m pip install --target runtime/psd_vendor psd-tools Pillow` | 新检出源码时安装 PSD 依赖。 |
+| `python -m pip install --target runtime/psd_vendor psd-tools Pillow` | 导入自定义 PSD 所需的可选依赖。 |
 | `npm run build:host` | 编译 Windows 桌面宿主。 |
 | `.\启动编辑器.cmd` | 启动源码目录的桌面编辑器，首次运行会编译宿主。 |
 | `npm run package` | 生成独立版到 `dist/Jinrou Replay Studio/`。 |
@@ -29,13 +66,14 @@
 | 目录 | 用途 |
 | --- | --- |
 | `assets/brand/` | 网页、窗口和可执行文件使用的品牌图标。 |
-| `templates/` | 随软件分发的布景示例 PSD，供开局页另存。 |
-| `automation/` | CLI、MCP 服务及共用的工程读写与校验入口。 |
-| `desktop/` | Windows 桌面宿主、桌面服务、素材存储与 PSD 解析。 |
+| `templates/` | 原始分层 PSD 与从原工程提取的默认布景、数字光栅、字体及许可。 |
+| `automation/` | 旧版 v1 工程的 CLI、MCP 服务及共用的工程读写与校验入口。 |
+| `studio/` | 新版界面、v2 工程、分视点时间线、导入、取景和音视频导出。 |
+| `desktop/` | Mac 启动器、Windows 桌面宿主、本地工程服务、素材存储与 PSD 解析。 |
 | `desktop/vendor/` | WebView2 SDK 程序集、加载器和许可证。 |
-| `docs/` | [操作手册](docs/操作手册.html)、[AI 接入](docs/AI接入.md)和[维护手册](docs/维护手册.md)。编辑器的「帮助」打开图文操作手册，截图在 `images/`。 |
-| `scripts/` | Windows 独立版打包和验收脚本。 |
-| `src/` | 前端入口、工程模型、时间线及音视频导出。 |
+| `docs/` | [操作手册](docs/操作手册.html)、[AI 接入](docs/AI接入.md)和[维护手册](docs/维护手册.md)。旧版的「帮助」打开图文操作手册，截图在 `images/`。 |
+| `scripts/` | Mac 启动器、Windows 独立版打包、示例恢复和验收脚本。 |
+| `src/` | 旧版入口、v1 模型与导出。两版共享原版画面渲染器、流程演出、素材处理与色彩转换。 |
 | `src/locales/` | 中英文界面词典。 |
 | `src/media/` | 媒体地址解析、音频播放及轨道时段计算。 |
 | `src/panels/` | 属性控件、发言检查器和角色面板。 |

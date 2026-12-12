@@ -2,7 +2,7 @@
   "name": "jinrou-replay-studio",
   "version": "1.0.0",
   "private": true,
-  "description": "日式人狼 Replay 桌面制作器（支持 PSD 导入、立绘差分、动态笔记与 MP4、AVI、Premiere 分层导出）",
+  "description": "日式人狼 Replay 制作器，支持原版 PSD 布景、日志编排、多视点预览、MP4 与字幕导出",
   "type": "module",
   "scripts": {
     "start": "node server.mjs",
@@ -10,7 +10,12 @@
     "mcp": "node automation/mcp.mjs",
     "build:host": "pwsh -NoProfile -ExecutionPolicy Bypass -File desktop/build.ps1",
     "package": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/package-standalone.ps1",
-    "package:sync": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/package-standalone.ps1 -KeepExistingHost"
+    "package:sync": "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/package-standalone.ps1 -KeepExistingHost",
+    "test": "node --test tests/*.test.js",
+    "sample": "node scripts/restore-example.mjs",
+    "app:mac": "node scripts/package-mac.mjs",
+    "verify": "node scripts/verify-village.mjs",
+    "verify:frames": "node scripts/verify-frames.mjs"
   },
   "engines": {
     "node": ">=20"

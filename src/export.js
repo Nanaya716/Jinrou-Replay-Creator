@@ -1,3 +1,4 @@
+import { buildZip } from './media/zip.js';
 import { SCRIPT_AUDIO_TRACKS, validateProject, projectVisualLayers } from './model.js';
 import { audioLevelPoints } from './audio.js';
 import { assetURL } from './media/source.js';
@@ -8,7 +9,7 @@ import { exportFileStem, planExport } from './export-range.js';
 import { uiMessages } from './i18n.js';
 
 export const PREMIERE_LIMITS = { frames: 18000, images: 2000, pixels: 2_000_000_000, bytes: 256 * 1024 * 1024 };
-const encoder = new TextEncoder();
+export { buildZip };
 const xml = value => String(value).replace(/[<>&"']/g, character => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' })[character]);
 const abort = signal => { if (signal?.aborted) throw new DOMException(uiMessages().export.cancelled, 'AbortError'); };
 
@@ -49,48 +50,6 @@ export function rasterPlan(project, range) {
   }
   return { tracks: [background, ...tracks.filter(track => track.segments.length)], frames, imageCount,
     project, startFrame, endFrame, suffix, label, totalOmitted };
-}
-
-const crcTable = Uint32Array.from({ length: 256 }, (_, value) => {
-  for (let bit = 0; bit < 8; bit++) value = value & 1 ? 0xedb88320 ^ (value >>> 1) : value >>> 1;
-  return value >>> 0;
-});
-
-export async function buildZip(entries, signal) {
-  abort(signal);
-  const parts = [], central = [];
-  let offset = 0;
-  for (const entry of entries) {
-    abort(signal);
-    const name = encoder.encode(entry.name);
-    const blob = entry.blob instanceof Blob ? entry.blob : new Blob([entry.blob]);
-    let checksum = 0xffffffff;
-    const reader = blob.stream().getReader();
-    try {
-      while (true) {
-        abort(signal);
-        const { value, done } = await reader.read();
-        if (done) break;
-        for (const byte of value) checksum = crcTable[(checksum ^ byte) & 0xff] ^ (checksum >>> 8);
-      }
-    } finally { reader.releaseLock(); }
-    checksum = (checksum ^ 0xffffffff) >>> 0;
-    const header = new Uint8Array(30 + name.length);
-    const view = new DataView(header.buffer);
-    view.setUint32(0, 0x04034b50, true); view.setUint16(4, 20, true); view.setUint16(6, 0x0800, true);
-    view.setUint32(14, checksum, true); view.setUint32(18, blob.size, true); view.setUint32(22, blob.size, true); view.setUint16(26, name.length, true); header.set(name, 30);
-    const directory = new Uint8Array(46 + name.length);
-    const directoryView = new DataView(directory.buffer);
-    directoryView.setUint32(0, 0x02014b50, true); directoryView.setUint16(4, 20, true); directoryView.setUint16(6, 20, true); directoryView.setUint16(8, 0x0800, true);
-    directoryView.setUint32(16, checksum, true); directoryView.setUint32(20, blob.size, true); directoryView.setUint32(24, blob.size, true); directoryView.setUint16(28, name.length, true);
-    directoryView.setUint32(42, offset, true); directory.set(name, 46);
-    parts.push(header, blob); central.push(directory); offset += header.length + blob.size;
-  }
-  const centralLength = central.reduce((sum, part) => sum + part.length, 0);
-  if (offset + centralLength > 0xffffffff || entries.length > 65535) throw new Error(uiMessages().export.errors.zipLimit);
-  const end = new Uint8Array(22), view = new DataView(end.buffer);
-  view.setUint32(0, 0x06054b50, true); view.setUint16(8, entries.length, true); view.setUint16(10, entries.length, true); view.setUint32(12, centralLength, true); view.setUint32(16, offset, true);
-  return new Blob([...parts, ...central, end], { type: 'application/zip' });
 }
 
 async function boundedAsset(asset, remaining, signal) {

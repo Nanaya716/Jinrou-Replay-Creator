@@ -1,4 +1,6 @@
+import { createHash } from 'node:crypto';
 import http from 'node:http';
+import { projectService } from './desktop/studio-projects.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readdir, readFile, realpath, stat } from 'node:fs/promises';
@@ -6,12 +8,20 @@ import { createReadStream, existsSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { MAX_UPLOAD_BYTES, storeMedia, within, workspaceDirectory } from './desktop/media-vault.mjs';
 import { handlePsdImport } from './desktop/psd-service.mjs';
+import { typefaces } from './src/fonts.js';
 import { isWorkspaceMediaPath, mediaMime } from './src/media/source.js';
 import { EXAMPLE_TEMPLATE, WORKSPACE_TEMPLATE } from './src/media/psd-templates.js';
 import { canonicalCharacterKey, cleanExpressionLabel, normalizeCharacterName, pickDefaultPortraitFile, setPortraitAliases } from './src/portrait-library.js';
+import { defaultSkin } from './studio/default-skin.js';
 
 const root = await realpath(path.dirname(fileURLToPath(import.meta.url)));
 const workspace = path.join(root, 'Workspace');
+const bundledMedia = path.join(root, 'templates/default-skin');
+const defaultMediaPaths = new Set([
+  ...defaultSkin.assets.map(asset => asset.src),
+  ...[typefaces.wenkai.file, typefaces.wenkai.bold].map(file => `assets/fonts/${file}`),
+]);
+const workspaceKey = createHash('sha256').update(root).digest('hex').slice(0,16);
 const VAULT_EXT_BY_MIME = {
   'font/ttf': 'ttf', 'font/otf': 'otf', 'font/woff': 'woff', 'font/woff2': 'woff2',
   'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif',
@@ -31,6 +41,7 @@ export function publicFile(name) {
   if (name.includes('\\') || /[\x00-\x1f:]/.test(name) || name.split('/').some(part => part === '..' || part === '.')) return false;
   return name === 'index.html' || name === 'docs/操作手册.html' || name === EXAMPLE_TEMPLATE || name === WORKSPACE_TEMPLATE
     || /^docs\/images\/[a-z0-9-]+\.webp$/.test(name)
+    || /^studio\/[a-z0-9-]+\.(js|css|html)$/.test(name)
     || /^src\/[a-z0-9_./-]+\.(js|css)$/i.test(name) || brandFiles.has(name) || isWorkspaceMediaPath(name);
 }
 
@@ -56,9 +67,13 @@ async function fileIn(base, name) {
   }
 }
 
+async function workspaceMediaFile(name) {
+  return await fileIn(workspace, name) || (defaultMediaPaths.has(name) ? fileIn(bundledMedia, name) : null);
+}
+
 function staticFile(name) {
   const authorAsset = name.startsWith('assets/') && !brandFiles.has(name);
-  return fileIn(authorAsset ? workspace : root, name);
+  return authorAsset ? workspaceMediaFile(name) : fileIn(root, name);
 }
 
 function sendJson(res, status, data) {
@@ -86,7 +101,7 @@ async function checkWorkspaceAssets(req, res) {
     }
     const missing = [];
     for (const name of new Set(paths)) {
-      if (!await fileIn(workspace, name)) missing.push(name);
+      if (!await workspaceMediaFile(name)) missing.push(name);
     }
     return sendJson(res, 200, { missing });
   } catch (error) {
@@ -211,10 +226,16 @@ async function handleMediaUpload(req, res) {
   }
 }
 
-export function createServer() {
+export function createServer({ projectRoot = workspace } = {}) {
+  const projects = projectService(projectRoot);
   return http.createServer(async (req, res) => {
     const fail = (status) => { res.writeHead(status); res.end(); };
     if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/i.test(req.headers.host || '')) return fail(403);
+    if (req.url.startsWith('/api/studio/')) {
+      const url = new URL(req.url, 'http://localhost');
+      if (!['/api/studio/projects', '/api/studio/example'].includes(url.pathname)) return fail(404);
+      return projects(req, res, url);
+    }
     if (req.url === '/api/import-psd') return handlePsdImport(req, res, root);
     if (req.url === '/api/media') return handleMediaUpload(req, res);
     if (req.url === '/api/workspace-assets') return checkWorkspaceAssets(req, res);
@@ -223,7 +244,7 @@ export function createServer() {
     if (parsedUrl.pathname === '/api/portrait-library') return handlePortraitLibrary(res);
     if (parsedUrl.pathname === '/api/sample-replay') return handleSampleReplay(res);
     try {
-      const name = decodeURIComponent(parsedUrl.pathname.slice(1)) || 'index.html';
+      const name = decodeURIComponent(parsedUrl.pathname.slice(1)) || 'studio/index.html';
       if (!publicFile(name)) return fail(404);
       const entry = await staticFile(name);
       if (!entry) return fail(404);
@@ -233,6 +254,7 @@ export function createServer() {
         "attachment; filename=\"replay-template.psd\"; filename*=UTF-8''" + encodeURIComponent(path.basename(name)));
       res.setHeader('X-Content-Type-Options', 'nosniff');
       res.setHeader('X-Replay-Studio', '2');
+      res.setHeader('X-Jinrou-Workspace', workspaceKey);
       const immutableAsset = /^assets\/imported\/[a-f0-9]{64}\.[a-z0-9]+$/i.test(name);
       res.setHeader('Cache-Control', immutableAsset ? 'public, max-age=31536000, immutable' : 'no-cache');
       res.setHeader('Accept-Ranges', 'bytes');

@@ -1,0 +1,55 @@
+const shapes = {
+  plus: 'M5 12h14M12 5v14',
+  close: 'M6 6l12 12M18 6 6 18',
+  down: 'm6 9 6 6 6-6',
+  undo: 'M9 5 3 11l6 6M3 11h12q6 0 6 7',
+  redo: 'm15 5 6 6-6 6m6-6H9q-6 0-6 7',
+  share: 'M12 16V3m-5 5 5-5 5 5M4 13v6q0 2 2 2h12q2 0 2-2v-6',
+  import: 'M12 3v12m-5-5 5 5 5-5M4 14v5q0 2 2 2h12q2 0 2-2v-5',
+  help: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 5 2.2q-2 1.4-2 3M12 17h.01',
+  search: 'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0m-2 5 6 6',
+  cinema: 'M2 5h20v14H2zM2 8h20M2 16h20',
+  panel: 'M3 4h18v16H3zM9 4v16',
+  expand: 'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6',
+  sliders: 'M4 7h6m4 0h6M4 17h10m4 0h2M10 4v6m7 4v6',
+  next: 'M5 5v14l10-7zM19 5v14',
+  prev: 'M19 5v14L9 12zM5 5v14',
+  play: 'M6 4v16l14-8z',
+  pause: 'M7 5h3v14H7zM14 5h3v14h-3z',
+  loop: 'M20 10V8a3 3 0 0 0-3-3H4m3-3L4 5l3 3M4 14v2a3 3 0 0 0 3 3h13m-3-3 3 3-3 3',
+  checklist: 'M3 6l2 2 4-4M3 16l2 2 4-4M12 6h9m-9 10h9',
+  check: 'M4 12l5 5L20 6',
+  folder: 'M2 6q0-2 2-2h5l3 3h8q2 0 2 2v9q0 2-2 2H4q-2 0-2-2z',
+  clock: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l4 2',
+  smile: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M8 10h.1M16 10h.1M8 14q4 5 8 0',
+  cut: 'M9 7a3 3 0 1 1-6 0 3 3 0 1 1 6 0m0 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0M8.5 15.5 21 4M8.5 8.5 21 20',
+  quote: 'M10 6H4v6h5q0 4-4 6m15-12h-6v6h5q0 4-4 6',
+  copy: 'M8 8h12v13H8zM4 16H3V3h12v1',
+  delete: 'M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15m-8 4v7m4-7v7',
+  sun: 'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4',
+  moon: 'M21 14a9.4 9.4 0 0 1-11-11A9.5 9.5 0 1 0 21 14z',
+  vote: 'M6 16H2v5h20v-5h-4M6 13V3h12v10M4 16h16M9 9l2 2 4-5',
+  death: 'm5 20 7-16 7 16zM9 13h6',
+  reveal: 'M2 12Q12-3 22 12 12 27 2 12M15 12a3 3 0 1 0-6 0 3 3 0 1 0 6 0',
+  title: 'M4 8V4h16v4M12 4v16m-4 0h8',
+  say: 'M5 4h14q2 0 2 2v9q0 2-2 2H9l-5 4V6q0-2 1-2M8 9h8m-8 4h5',
+  sound: 'M11 17V5l9-2v12M11 17a4 3 0 1 1-8 0 4 3 0 1 1 8 0M20 15a3 2.5 0 1 1-6 0 3 2.5 0 1 1 6 0',
+  image: 'M3 4h18v16H3zM3 17l5-6 3 3 4-5 6 8M8 8h.1',
+  book: 'M4 5q0-2 2-2h14v18H6q-2 0-2-2zM4 18q0-2 2-2h14M9 3v13',
+  link: 'M10 14l4-4m-6 1-2 2q-6 7 3 8l4-4m3-4 2-2q6-7-3-8l-4 4',
+  arrow: 'M4 12h16m-6-6 6 6-6 6',
+  up: 'm6 15 6-6 6 6',
+  edit: 'M3 21l5-1 13-13-4-4L4 16zM14 6l4 4',
+  more: 'M5 12h.1M12 12h.1M19 12h.1',
+  alert: 'M12 3 2 21h20zM12 9v5m0 3h.1',
+  person: 'M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21v-2q0-5 8-5t8 5v2',
+  file: 'M5 2h9l5 5v15H5zM14 2v6h5M9 13h6m-6 4h6',
+};
+export const icon = name =>
+  '<svg aria-hidden="true" class="icon" viewBox="0 0 24 24" fill="' +
+  (['play', 'pause'].includes(name) ? 'currentColor' : 'none') +
+  '" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="' +
+  (name === 'more' ? 3.5 : 1.75) +
+  '"><path d="' +
+  (shapes[name] || shapes.file) +
+  '"/></svg>';
